@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="es" xml:lang="es"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.8.27">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Valentina Ramírez Loaiza">
+
+<title>Estimación de la humedad del suelo en cultivos de zanahoria (Daucus carota L.) mediante Random Forest e imágenes Sentinel-1 en R</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="documento_files/libs/clipboard/clipboard.min.js"></script>
+<script src="documento_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="documento_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="documento_files/libs/quarto-html/axe/axe-check.js" type="module"></script>
+<script src="documento_files/libs/quarto-html/popper.min.js"></script>
+<script src="documento_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="documento_files/libs/quarto-html/anchor.min.js"></script>
+<link href="documento_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="documento_files/libs/quarto-html/quarto-syntax-highlighting-ed96de9b727972fe78a7b5d16c58bf87.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="documento_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="documento_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="documento_files/libs/bootstrap/bootstrap-1376c46338a3364322ba1d974cd61517.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+
+</head>
+
+<body class="quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+  <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Tabla de contenidos</h2>
+   
+  <ul>
+  <li><a href="#abstract" id="toc-abstract" class="nav-link active" data-scroll-target="#abstract">Abstract</a></li>
+  <li><a href="#resumen" id="toc-resumen" class="nav-link" data-scroll-target="#resumen">Resumen</a></li>
+  <li><a href="#introducción" id="toc-introducción" class="nav-link" data-scroll-target="#introducción"><span class="header-section-number">1</span> Introducción</a></li>
+  <li><a href="#objetivos" id="toc-objetivos" class="nav-link" data-scroll-target="#objetivos"><span class="header-section-number">2</span> Objetivos</a>
+  <ul class="collapse">
+  <li><a href="#objetivo-general" id="toc-objetivo-general" class="nav-link" data-scroll-target="#objetivo-general"><span class="header-section-number">2.1</span> Objetivo general</a></li>
+  <li><a href="#objetivos-específicos" id="toc-objetivos-específicos" class="nav-link" data-scroll-target="#objetivos-específicos"><span class="header-section-number">2.2</span> Objetivos específicos</a></li>
+  </ul></li>
+  <li><a href="#materiales-y-métodos" id="toc-materiales-y-métodos" class="nav-link" data-scroll-target="#materiales-y-métodos"><span class="header-section-number">3</span> Materiales y métodos</a>
+  <ul class="collapse">
+  <li><a href="#área-de-estudio" id="toc-área-de-estudio" class="nav-link" data-scroll-target="#área-de-estudio"><span class="header-section-number">3.1</span> Área de estudio</a></li>
+  <li><a href="#fuente-de-datos-in-situ" id="toc-fuente-de-datos-in-situ" class="nav-link" data-scroll-target="#fuente-de-datos-in-situ"><span class="header-section-number">3.2</span> Fuente de datos in situ</a></li>
+  <li><a href="#adquisición-y-procesamiento-de-imágenes-sentinel-1" id="toc-adquisición-y-procesamiento-de-imágenes-sentinel-1" class="nav-link" data-scroll-target="#adquisición-y-procesamiento-de-imágenes-sentinel-1"><span class="header-section-number">3.3</span> Adquisición y procesamiento de imágenes Sentinel-1</a></li>
+  <li><a href="#preprocesamiento-y-limpieza-de-datos" id="toc-preprocesamiento-y-limpieza-de-datos" class="nav-link" data-scroll-target="#preprocesamiento-y-limpieza-de-datos"><span class="header-section-number">3.4</span> Preprocesamiento y limpieza de datos</a></li>
+  <li><a href="#normalización-de-variables" id="toc-normalización-de-variables" class="nav-link" data-scroll-target="#normalización-de-variables"><span class="header-section-number">3.5</span> Normalización de variables</a></li>
+  <li><a href="#análisis-exploratorio-de-datos" id="toc-análisis-exploratorio-de-datos" class="nav-link" data-scroll-target="#análisis-exploratorio-de-datos"><span class="header-section-number">3.6</span> Análisis exploratorio de datos</a></li>
+  <li><a href="#modelo-random-forest" id="toc-modelo-random-forest" class="nav-link" data-scroll-target="#modelo-random-forest"><span class="header-section-number">3.7</span> Modelo Random Forest</a></li>
+  </ul></li>
+  <li><a href="#resultados" id="toc-resultados" class="nav-link" data-scroll-target="#resultados"><span class="header-section-number">4</span> Resultados</a>
+  <ul class="collapse">
+  <li><a href="#preprocesamiento-y-estadísticas-descriptivas" id="toc-preprocesamiento-y-estadísticas-descriptivas" class="nav-link" data-scroll-target="#preprocesamiento-y-estadísticas-descriptivas"><span class="header-section-number">4.1</span> Preprocesamiento y estadísticas descriptivas</a></li>
+  <li><a href="#normalización-de-variables-1" id="toc-normalización-de-variables-1" class="nav-link" data-scroll-target="#normalización-de-variables-1"><span class="header-section-number">4.2</span> Normalización de variables</a></li>
+  <li><a href="#análisis-exploratorio-de-datos-1" id="toc-análisis-exploratorio-de-datos-1" class="nav-link" data-scroll-target="#análisis-exploratorio-de-datos-1"><span class="header-section-number">4.3</span> Análisis exploratorio de datos</a></li>
+  <li><a href="#backscatter-sentinel-1-extraído" id="toc-backscatter-sentinel-1-extraído" class="nav-link" data-scroll-target="#backscatter-sentinel-1-extraído"><span class="header-section-number">4.4</span> Backscatter Sentinel-1 extraído</a></li>
+  <li><a href="#desempeño-del-modelo-random-forest" id="toc-desempeño-del-modelo-random-forest" class="nav-link" data-scroll-target="#desempeño-del-modelo-random-forest"><span class="header-section-number">4.5</span> Desempeño del modelo Random Forest</a></li>
+  <li><a href="#importancia-de-variables" id="toc-importancia-de-variables" class="nav-link" data-scroll-target="#importancia-de-variables"><span class="header-section-number">4.6</span> Importancia de variables</a></li>
+  <li><a href="#análisis-de-residuales-y-convergencia" id="toc-análisis-de-residuales-y-convergencia" class="nav-link" data-scroll-target="#análisis-de-residuales-y-convergencia"><span class="header-section-number">4.7</span> Análisis de residuales y convergencia</a></li>
+  <li><a href="#validación-cruzada-loo-por-período" id="toc-validación-cruzada-loo-por-período" class="nav-link" data-scroll-target="#validación-cruzada-loo-por-período"><span class="header-section-number">4.8</span> Validación cruzada LOO por período</a></li>
+  </ul></li>
+  <li><a href="#discusión" id="toc-discusión" class="nav-link" data-scroll-target="#discusión"><span class="header-section-number">5</span> Discusión</a></li>
+  <li><a href="#conclusiones" id="toc-conclusiones" class="nav-link" data-scroll-target="#conclusiones"><span class="header-section-number">6</span> Conclusiones</a></li>
+  <li><a href="#anexos" id="toc-anexos" class="nav-link" data-scroll-target="#anexos"><span class="header-section-number">7</span> Anexos</a></li>
+  <li><a href="#referencias" id="toc-referencias" class="nav-link" data-scroll-target="#referencias">Referencias</a></li>
+  </ul>
+<div class="quarto-alternate-formats"><h2>Otros formatos</h2><ul><li><a href="documento.pdf"><i class="bi bi-file-pdf"></i>PDF</a></li></ul></div></nav>
+</div>
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Estimación de la humedad del suelo en cultivos de zanahoria (<em>Daucus carota</em> L.) mediante Random Forest e imágenes Sentinel-1 en R</h1>
+</div>
+
+
+<div class="quarto-title-meta-author">
+  <div class="quarto-title-meta-heading">Autor/a</div>
+  <div class="quarto-title-meta-heading">Afiliación</div>
+  
+    <div class="quarto-title-meta-contents">
+    <p class="author">Valentina Ramírez Loaiza </p>
+  </div>
+  <div class="quarto-title-meta-contents">
+        <p class="affiliation">
+            Universidad Nacional de Colombia, Facultad de Ciencias Agrarias, sede Bogotá
+          </p>
+      </div>
+  </div>
+
+<div class="quarto-title-meta">
+
+      
+    <div>
+    <div class="quarto-title-meta-heading">Fecha de publicación</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">4 de junio de 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="abstract" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="abstract">Abstract</h2>
+<p>Soil moisture is a critical variable for water management in precision agriculture, yet its systematic monitoring at the plot scale in tropical horticultural crops remains scarce. This study implemented a reproducible workflow in R and Google Earth Engine to estimate volumetric soil moisture in an experimental carrot (<em>Daucus carota</em> L.) plot located at the Universidad de Ciencias Aplicadas y Ambientales (U.D.C.A.) campus in Bogotá, Colombia (~2,600 m a.s.l.), integrating data from a network of 40 in situ sensor nodes obtained from Orjuela-Matta et al.&nbsp;(2025) with Sentinel-1 GRD backscatter values in VV and VH polarizations, extracted for three measurement periods between November 2022 and January 2023. The in situ data underwent a cleaning protocol that included outlier detection using Grubbs’ test, agronomic range verification, and multicollinearity analysis by VIF, leading to the exclusion of N, P, and K variables (VIF &gt; 30) from the final model. A Random Forest regression model was trained with six predictors (T, pH, EC, VV_dB, VH_dB, VV−VH ratio) and compared against a baseline model without SAR variables, with both evaluated using R², RMSE, MAE, and Leave-One-Out cross-validation by period. Soil electrical conductivity was the most important predictor (%IncMSE = 18.24), followed by pH, the VV−VH ratio, and soil temperature. The incorporation of Sentinel-1 did not improve model performance (R² with SAR = 0.39 vs.&nbsp;without SAR = 0.41), a result primarily attributed to spatial scale mismatch between the plot-averaged backscatter and the point-scale node measurements, which prevented the SAR signal from capturing intra-plot spatial variability. LOO validation revealed a lack of temporal generalization (mean R² = −0.171), a consequence of the limited number of sampling periods. These results indicate that SAR data integration at small plot scales requires pixel-level extraction strategies and longer time series for Sentinel-1 to provide meaningful predictive value in high-altitude tropical horticultural systems.</p>
+<p><strong>Keywords:</strong> soil moisture, Random Forest, Sentinel-1, remote sensing, scale mismatch, precision agriculture, carrot, Bogotá.</p>
+<hr>
+</section>
+<section id="resumen" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="resumen">Resumen</h2>
+<p>La humedad del suelo es una variable crítica para la gestión hídrica en agricultura de precisión, pero su monitoreo sistemático a escala de parcela en cultivos hortícolas tropicales sigue siendo escaso. Este estudio implementó un flujo de trabajo reproducible en R y Google Earth Engine para estimar la humedad volumétrica del suelo en una parcela experimental de zanahoria (<em>Daucus carota</em> L.) ubicada en el campus de la Universidad de Ciencias Aplicadas y Ambientales (U.D.C.A.), Bogotá, Colombia (~2.600 m s. n.&nbsp;m.), integrando datos de una red de 40 nodos sensores in situ obtenidos de Orjuela-Matta et al.&nbsp;(2025) con valores de retrodispersión (backscatter) del sensor Sentinel-1 GRD en polarizaciones VV y VH, extraídos para tres períodos de medición entre noviembre de 2022 y enero de 2023. Los datos in situ fueron sometidos a un protocolo de limpieza que incluyó detección de outliers mediante el test de Grubbs, verificación de rangos agronómicos y análisis de multicolinealidad por VIF, lo que condujo a la exclusión de las variables N, P y K (VIF &gt; 30) del modelo final. Se entrenó un modelo de regresión Random Forest con seis variables predictoras (T, pH, CE, VV_dB, VH_dB, ratio_VV_VH) y se comparó con un modelo de referencia sin variables SAR, evaluando ambos mediante R², RMSE, MAE y validación cruzada Leave-One-Out por período. La conductividad eléctrica del suelo resultó ser el predictor más importante (%IncMSE = 18,24), seguida por pH, el ratio VV−VH y la temperatura del suelo. La incorporación de Sentinel-1 no mejoró el desempeño del modelo (R² con SAR = 0,39 vs.&nbsp;sin SAR = 0,41), resultado atribuido principalmente al desajuste de escala espacial entre el backscatter promediado sobre toda la parcela y las mediciones puntuales de los nodos, que impidió capturar variabilidad espacial intra-parcela con la señal SAR. La validación LOO reveló ausencia de generalización temporal (R² promedio = −0,171), consecuencia del reducido número de períodos de muestreo. Los resultados evidencian que la integración de datos SAR a escala de parcela pequeña requiere estrategias de extracción por píxel individual y series temporales más extensas para que Sentinel-1 aporte valor predictivo real en sistemas hortícolas de alta montaña.</p>
+<p><strong>Palabras clave:</strong> humedad del suelo, Random Forest, Sentinel-1, percepción remota, desajuste de escala, agricultura de precisión, zanahoria, Bogotá.</p>
+<hr>
+</section>
+<section id="introducción" class="level2" data-number="1">
+<h2 data-number="1" class="anchored" data-anchor-id="introducción"><span class="header-section-number">1</span> Introducción</h2>
+<p>El agua es un recurso esencial para la sostenibilidad de las actividades productivas, el bienestar humano y el óptimo funcionamiento de los ecosistemas terrestres y acuáticos <span class="citation" data-cites="chartzoulakis2015sustainable shit2024resilient">(<a href="#ref-chartzoulakis2015sustainable" role="doc-biblioref">Chartzoulakis y Bertaki 2015</a>; <a href="#ref-shit2024resilient" role="doc-biblioref">Shit et&nbsp;al. 2024</a>)</span>. Particularmente, la humedad de suelo (HS) es una variable clave en los ciclos hidrológicos y agrícolas <span class="citation" data-cites="sadeghi2026soil">(<a href="#ref-sadeghi2026soil" role="doc-biblioref">Sadeghi et&nbsp;al. 2026</a>)</span>, ya que determina la disponibilidad de agua para las plantas, regula los flujos de energía entre la superficie y la atmósfera e influye en la productividad de los cultivos <span class="citation" data-cites="teixeira2025systematic">(<a href="#ref-teixeira2025systematic" role="doc-biblioref">Teixeira et&nbsp;al. 2025</a>)</span>. En escenarios de cambio climático, el monitoreo continuo y preciso de la HS es relevante, suministrar a los cultivos el requerimiento hídricos de acuerdo con su requerimiento y teniendo en cuenta la variabilidad espacial del suelo y sus propiedades físicas, químicas y biológicas. Por su parte, modelos empíricos ha demostrado que las variables de humedad del suelo explican entre un 30% y un 120% más de la variación en rendimientos agrícolas, en comparación con modelos que utilizan la precipitación como indicador indirecto del suministro de agua <span class="citation" data-cites="proctor2022more">(<a href="#ref-proctor2022more" role="doc-biblioref">Proctor et&nbsp;al. 2022</a>)</span>. Lo anterior evidencia que la HS es un insumo crítico para la toma de decisiones en agricultura de precisión, gestión del riego y planificación ante la variabilidad climática.</p>
+<p>En Colombia, donde la producción agrícola se desarrolla bajo condiciones de alta variabilidad espacial y temporal del clima, la necesidad de sistemas de monitoreo hídrico del suelo es aún más urgente. Sin embargo, tradicionalmente, el riego se ha gestionado mediante cronogramas fijos u observaciones empíricas que ignoran la variabilidad espaciotemporal del suelo y la dinámica del cambio climático <span class="citation" data-cites="najem2025bare">(<a href="#ref-najem2025bare" role="doc-biblioref">Najem et&nbsp;al. 2025</a>)</span>. Si bien las mediciones in situ ofrecen una alta precisión puntual, su falta de representatividad espacial, sumada a los altos costos, tiempos de ejecución y continuidad temporal, dificulta su escalabilidad <span class="citation" data-cites="bauermarschallinger2019toward lloret2021wireless najem2025bare">(<a href="#ref-bauermarschallinger2019toward" role="doc-biblioref">Bauer-Marschallinger et&nbsp;al. 2019</a>; <a href="#ref-lloret2021wireless" role="doc-biblioref">Lloret et&nbsp;al. 2021</a>; <a href="#ref-najem2025bare" role="doc-biblioref">Najem et&nbsp;al. 2025</a>)</span>. Estas desventajas, ha impulsado el desarrollo de enfoques alternativos que combinan sensores de campo con datos de percepción remota y técnicas de aprendizaje automático <span class="citation" data-cites="rahmati2026soil">(<a href="#ref-rahmati2026soil" role="doc-biblioref">Rahmati et&nbsp;al. 2026</a>)</span>.</p>
+<p>La medición directa de la HS mediante sensores puntuales como sondas o TDR (Time Domain Reflectometry) ofrece alta precisión a escala de nodo, pero su representatividad espacial es limitada cuando se trata de caracterizar la variabilidad hídrica a nivel de parcela <span class="citation" data-cites="lloret2021wireless teixeira2025systematic">(<a href="#ref-lloret2021wireless" role="doc-biblioref">Lloret et&nbsp;al. 2021</a>; <a href="#ref-teixeira2025systematic" role="doc-biblioref">Teixeira et&nbsp;al. 2025</a>)</span>.</p>
+<p>Por lo anterior, la percepción remota ha sido implementada ya que a través de sus métodos y herramientas permite evaluar sin contacto y a gran escala la humedad del suelo superficial al determinar la reflectancia y la emisividad de la superficie <span class="citation" data-cites="p2025advancements teixeira2025systematic">(<a href="#ref-p2025advancements" role="doc-biblioref">P et&nbsp;al. 2025</a>; <a href="#ref-teixeira2025systematic" role="doc-biblioref">Teixeira et&nbsp;al. 2025</a>)</span>. Entre estos, los sensores ópticos e infrarrojos térmicos permiten estiman indirectamente la humedad a través de índices de vegetación o la temperatura de la superficie terrestre <span class="citation" data-cites="miao2026synergistic">(<a href="#ref-miao2026synergistic" role="doc-biblioref">Miao, Bai, y Li 2026</a>)</span>. No obstante, su efectividad está limitada por la cobertura de nubes y una profundidad de detección superficial de entre 0 y 2 cm <span class="citation" data-cites="p2025advancements teixeira2025systematic">(<a href="#ref-p2025advancements" role="doc-biblioref">P et&nbsp;al. 2025</a>; <a href="#ref-teixeira2025systematic" role="doc-biblioref">Teixeira et&nbsp;al. 2025</a>)</span>. Por otra parte, los productos satelitales de humedad como SMAP (Soil Moisture Active Passive) y Soil Moisture and Ocean Salinity (SMOS) ofrecen productos globales de humedad, pero su resolución espacial baja (25-50 km) restringe su aplicación en escalas locales o de parcela <span class="citation" data-cites="p2025advancements">(<a href="#ref-p2025advancements" role="doc-biblioref">P et&nbsp;al. 2025</a>)</span>. En contraste, los sistemas de radar de apertura sintética (SAR) representan una alternativa robusta para la estimación de la humedad del suelo. Estos sensores activos transmiten pulsos de microondas hacia la superficie y evalúan los coeficientes de retrodispersión <span class="citation" data-cites="ottinger2020spaceborne">(<a href="#ref-ottinger2020spaceborne" role="doc-biblioref">Ottinger y Kuenzer 2020</a>)</span>, penetrando el suelo hasta 5 cm de profundidad, superando el efecto de las nubes, por lo que son adecuados para el monitoreo de la humedad del suelo a gran escala <span class="citation" data-cites="ottinger2020spaceborne walker2004active">(<a href="#ref-ottinger2020spaceborne" role="doc-biblioref">Ottinger y Kuenzer 2020</a>; <a href="#ref-walker2004active" role="doc-biblioref">Walker, Houser, y Willgoose 2004</a>)</span>.</p>
+<p>En cultivos hortícolas como la zanahoria (<em>Daucus carota</em> L.), el manejo adecuado de la HS es indispensable dado que las raíces de la planta son altamente sensibles tanto al déficit hídrico como al encharcamiento, condiciones que afectan directamente la calidad y el rendimiento del cultivo <span class="citation" data-cites="reid2017yield">(<a href="#ref-reid2017yield" role="doc-biblioref">Reid y Gillespie 2017</a>)</span>. No obstante, el monitoreo sistemático de la HS en parcelas hortícolas en Colombia es escaso, y los esquemas de riego continúan basándose principalmente en criterios empíricos o calendarios preestablecidos, sin un soporte numérico <span class="citation" data-cites="jaramillo2013buenas">(<a href="#ref-jaramillo2013buenas" role="doc-biblioref">Jaramillo 2013</a>)</span>.</p>
+<p>La estimación de la HS mediante percepción remota ha evolucionado en la última década. El sensor Sentinel-1, con su capacidad de observación mediante SAR en banda C, se ha consolidado como una de las fuentes de datos más utilizadas para la recuperación de HS a alta resolución espacial (10 m). Rahmati et al.&nbsp;(2026) realizaron una revisión de aplicaciones de Sentinel-1 para este propósito, identificando avances en la modelación física y semi-empírica del retrodispersado SAR, así como en el uso de técnicas de inteligencia artificial, aunque señalaron que los efectos de la vegetación sobre el backscatter y los conflictos de asimilación de datos siguen siendo desafíos por resolver.</p>
+<p>En el ámbito del aprendizaje automático aplicado a la estimación de HS, Lakra et al. <span class="citation" data-cites="lakra2024soil">(<a href="#ref-lakra2024soil" role="doc-biblioref">2024</a>)</span> evaluaron diferentes algoritmos de Machine Learning (ML) dentro de los que están Random Forest (RF), Support Vector Regression (SVR) y redes neuronales, con el propósito de recuperar la HS a partir del backscatter Sentinel-1 sobre cultivos de trigo en India, encontrando que RF presentó el mejor desempeño general. En una revisión hecha por Lamichhane et al. <span class="citation" data-cites="lamichhane2025soil">(<a href="#ref-lamichhane2025soil" role="doc-biblioref">2025</a>)</span> reportaron que RF fue el algoritmo más frecuentemente utilizado y exitoso en 40 de 67 estudios de estimación de HS con datos de percepción remota, destacando su capacidad para capturar relaciones no lineales entre el backscatter SAR y variables auxiliares como temperatura, pH y conductividad eléctrica del suelo.</p>
+<p>Por su parte, la integración de datos multi-fuente como sensores in situ, SAR y variables ambientales auxiliares, ha demostrado mejoras consistentes en la precisión de los modelos respecto al uso de fuentes únicas <span class="citation" data-cites="lamichhane2025soil">(<a href="#ref-lamichhane2025soil" role="doc-biblioref">Lamichhane, Mehan, y Mankin 2025</a>)</span>. Por ejemplo estudios realizados por Lamichhane et al. <span class="citation" data-cites="lamichhane2025soil">(<a href="#ref-lamichhane2025soil" role="doc-biblioref">2025</a>)</span> y Tefera et al. <span class="citation" data-cites="tefera2026integrating">(<a href="#ref-tefera2026integrating" role="doc-biblioref">2026</a>)</span> han señalado que sensores de campo que miden simultáneamente humedad, temperatura y conductividad eléctrica del suelo, combinados con modelos de ML, pueden mejorar considerablemente la predicción de la HS. Sin embargo, estas implementaciones se han desarrollado en grandes extensiones agrícolas, con densidades de muestreo y condiciones ambientales diferentes a las de parcelas hortícolas ubicadas en Bogotá.</p>
+<p>A pesar del creciente número de estudios que integran SAR y ML para la estimación de HS, persisten vacíos importantes. En primer lugar, la mayoría de los trabajos se enfocan en cultivos extensivos (cereales) en contextos templados o semiáridos, con escasa atención a cultivos hortícolas en entornos tropicales de alta montaña como el altiplano de Bogotá. En segundo lugar, el desajuste de escala entre el píxel Sentinel-1 (10 m) y las mediciones in situ de parcelas pequeñas representa una limitación estructural que puede enmascarar la señal SAR y reducir su aporte predictivo cuando los valores de backscatter son constantes entre períodos de medición <span class="citation" data-cites="rahmati2026soil roy2025retrieval">(<a href="#ref-rahmati2026soil" role="doc-biblioref">Rahmati et&nbsp;al. 2026</a>; <a href="#ref-roy2025retrieval" role="doc-biblioref">Roy et&nbsp;al. 2025</a>)</span>.</p>
+<p>La revisión de Lamichhane et al. <span class="citation" data-cites="lamichhane2025soil">(<a href="#ref-lamichhane2025soil" role="doc-biblioref">2025</a>)</span> identificó desafíos como la interferencia de la vegetación, la rugosidad superficial y la escasez de datos de calibración in situ, así como la necesidad de enfoques que combinen múltiples fuentes de datos. Estos desafíos son relevantes en el contexto de parcelas hortícolas con cobertura vegetal variable, donde la retrodispersión SAR en banda C puede estar perturbada por la cubierta vegetal en lugar de reflejar principalmente las condiciones hídricas del suelo.</p>
+<p>El presente trabajo propone un flujo de trabajo reproducible en R y Google Earth Engine (GEE) para la estimación de la HS volumétrica a escala de parcela, combinando datos de una red de 40 nodos sensores in situ (Temperatura, pH, Conductividad Eléctrica, Nitrógeno, Fósforo, Potasio) con valores de backscatter Sentinel-1 GRD (polarizaciones VV y VH) extraídos temporalmente para tres períodos de medición en una parcela de zanahoria en Bogotá (noviembre 2022 – enero 2023). Se entrenó y evaluó un modelo Random Forest con y sin variables SAR, comparando su desempeño mediante métricas estadísticas (R², RMSE, MAE) y validación cruzada Leave-One-Out (LOO) por período. Este enfoque permite cuantificar el aporte de Sentinel-1 al modelo y explorar las limitaciones de la integración SAR–in situ a escala de parcela en condiciones tropicales.</p>
+</section>
+<section id="objetivos" class="level2" data-number="2">
+<h2 data-number="2" class="anchored" data-anchor-id="objetivos"><span class="header-section-number">2</span> Objetivos</h2>
+<section id="objetivo-general" class="level3" data-number="2.1">
+<h3 data-number="2.1" class="anchored" data-anchor-id="objetivo-general"><span class="header-section-number">2.1</span> Objetivo general</h3>
+<p>Estimar la humedad del suelo en una parcela de zanahoria en Bogotá integrando datos in situ y backscatter Sentinel-1 en un modelo Random Forest implementado en R y Google Earth Engine (GEE).</p>
+</section>
+<section id="objetivos-específicos" class="level3" data-number="2.2">
+<h3 data-number="2.2" class="anchored" data-anchor-id="objetivos-específicos"><span class="header-section-number">2.2</span> Objetivos específicos</h3>
+<ul>
+<li>Preprocesar datos in situ e imágenes Sentinel-1 GRD como insumos del modelo de estimación.</li>
+<li>Identificar las variables predictoras más relevantes para la humedad del suelo mediante análisis de correlación, VIF e importancia de variables.</li>
+<li>Evaluar la precisión del modelo mediante R², RMSE y validación cruzada LOO por período.</li>
+</ul>
+</section>
+</section>
+<section id="materiales-y-métodos" class="level2" data-number="3">
+<h2 data-number="3" class="anchored" data-anchor-id="materiales-y-métodos"><span class="header-section-number">3</span> Materiales y métodos</h2>
+<section id="área-de-estudio" class="level3" data-number="3.1">
+<h3 data-number="3.1" class="anchored" data-anchor-id="área-de-estudio"><span class="header-section-number">3.1</span> Área de estudio</h3>
+<p>El estudio se desarrolló en una parcela experimental del campus principal de la Universidad de Ciencias Aplicadas y Ambientales (U.D.C.A.), Bogotá D.C., Colombia (aproximadamente 4°47’N, 74°03’O; ~2.600 m s. n.&nbsp;m.) (<a href="#fig-area" class="quarto-xref">Figura&nbsp;1</a>). La parcela, destinada al cultivo de zanahoria (<em>Daucus carota</em> L.), se caracteriza por un clima frío de alta montaña, característico del altiplano cundiboyacense, con temperaturas medias del suelo que en el período de estudio oscilaron entre 13,5 °C y 27,8 °C y humedades volumétricas entre 22,1 % y 36,8 %. El área fue seleccionada como sitio experimental por Orjuela-Matta et al.&nbsp;(2025) para el desarrollo de una metodología geoespacial integrada con dron para la producción de zanahoria, estudio del cual se derivaron los datos in situ utilizados en el presente trabajo.</p>
+<div id="fig-area" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-area-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="media/image1.png" class="img-fluid figure-img" style="width:90.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-area-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;1: Mapa de la parcela experimental de Zanahoria (<em>Daucus carota</em> L.) en la sabana de Bogotá. <strong>Fuente:</strong> elaboración propia en el software QGIS.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="fuente-de-datos-in-situ" class="level3" data-number="3.2">
+<h3 data-number="3.2" class="anchored" data-anchor-id="fuente-de-datos-in-situ"><span class="header-section-number">3.2</span> Fuente de datos in situ</h3>
+<p>Los datos de campo empleados en este estudio fueron obtenidos de Orjuela-Matta et al.&nbsp;(2025), quienes implementaron una red de 40 nodos distribuidos espacialmente sobre la parcela experimental de zanahoria durante el 29 de noviembre de 2022, 20 de enero de 2023 y 31 de enero de 2023. La distribución estuvo dada a partir de una grilla de muestreo con un espaciamiento aproximado de 2,5 m × 2,5 m, cubriendo una superficie total de 220 m². En cada medición los autores caracterizaron las propiedades fisicoquímicas del suelo a través de un sensor multivariable (Terminal 4001-BXSZD, versión 1.0). Para este estudio, no se realizó recolección de datos de campo de manera independiente; se utilizó el conjunto de datos publicado por los autores mencionados.</p>
+<p>Las mediciones se realizaron en tres fechas acordes con distintas etapas del ciclo fenológico del cultivo: 29 de noviembre de 2022 (P1_Nov22), 20 de enero de 2023 (P2_Ene20) y 31 de enero de 2023 (P3_Ene31), para un total de 120 registros (40 nodos × 3 períodos). En cada nodo se registraron las siguientes variables edáficas: Humedad Volumétrica del suelo (H, %), Temperatura del suelo (T, °C), Potencial de Hidrógeno (pH), Conductividad Eléctrica (CE, µS/cm), Nitrógeno disponible (N, mg/kg), Fósforo disponible (P, mg/kg) y Potasio disponible (K, mg/kg). Las coordenadas espaciales de cada nodo fueron registradas en el sistema de referencia UTM Zona 18N (EPSG:32618) y posteriormente reproyectadas a WGS84 (EPSG:4326) para su integración con los datos satelitales. De acuerdo con la <a href="#tbl-estadisticas" class="quarto-xref">Tabla&nbsp;1</a>, se presentan las estadísticas descriptivas de la H por período de medición.</p>
+<div id="tbl-estadisticas" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-estadisticas-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Tabla&nbsp;1: Estadísticas descriptivas de la humedad volumétrica del suelo (H) por período de medición. <em>Nota. DE = desviación estándar. Fuente: elaboración propia a partir de Orjuela-Matta et al.&nbsp;(2025).</em>
+</figcaption>
+<div aria-describedby="tbl-estadisticas-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 17%">
+<col style="width: 9%">
+<col style="width: 18%">
+<col style="width: 20%">
+<col style="width: 18%">
+<col style="width: 16%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"><strong>Período</strong></th>
+<th style="text-align: center;"><strong>n</strong></th>
+<th style="text-align: center;"><strong>Mín. (%)</strong></th>
+<th style="text-align: center;"><strong>Media (%)</strong></th>
+<th style="text-align: center;"><strong>Máx. (%)</strong></th>
+<th style="text-align: center;"><strong>DE (%)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">P1_Nov22 (2022-11-29)</td>
+<td style="text-align: center;">40</td>
+<td style="text-align: center;">27,5</td>
+<td style="text-align: center;">32,20</td>
+<td style="text-align: center;">36,3</td>
+<td style="text-align: center;">2,14</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">P2_Ene20 (2023-01-20)</td>
+<td style="text-align: center;">40</td>
+<td style="text-align: center;">24,7</td>
+<td style="text-align: center;">30,90</td>
+<td style="text-align: center;">34,8</td>
+<td style="text-align: center;">2,33</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">P3_Ene31 (2023-01-31)</td>
+<td style="text-align: center;">40</td>
+<td style="text-align: center;">22,1</td>
+<td style="text-align: center;">29,20</td>
+<td style="text-align: center;">36,8</td>
+<td style="text-align: center;">3,39</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</section>
+<section id="adquisición-y-procesamiento-de-imágenes-sentinel-1" class="level3" data-number="3.3">
+<h3 data-number="3.3" class="anchored" data-anchor-id="adquisición-y-procesamiento-de-imágenes-sentinel-1"><span class="header-section-number">3.3</span> Adquisición y procesamiento de imágenes Sentinel-1</h3>
+<p>Las imágenes SAR fueron obtenidas del producto Sentinel-1 Ground Range Detected (GRD) del programa Copernicus (Agencia Espacial Europea), disponible en Google Earth Engine (GEE) bajo la colección COPERNICUS/S1_GRD <span class="citation" data-cites="rahmati2026soil">(<a href="#ref-rahmati2026soil" role="doc-biblioref">Rahmati et&nbsp;al. 2026</a>)</span>. Se seleccionaron imágenes en modo Interferometric Wide Swath (IW), órbita descendente, con polarizaciones duales VV y VH, a una resolución espacial de 10 m. Los valores de retrodispersión (backscatter) en esta colección están expresados directamente en decibelios (dB), por lo que no fue necesaria una conversión adicional. El acceso y procesamiento de las imágenes se realizó desde R mediante el paquete rgee (v1.1.8), que provee una interfaz entre R y la API de Python de GEE <span class="citation" data-cites="aybar2020rgee">(<a href="#ref-aybar2020rgee" role="doc-biblioref">Aybar et&nbsp;al. 2020</a>)</span>.</p>
+<p>Para cada período de medición in situ se definió una ventana temporal de aproximadamente 6 días centrada en la fecha de campo, dentro de la cual se seleccionó la imagen más cercana temporalmente al muestreo. Los valores de backscatter VV y VH se extrajeron mediante reducción espacial (media) sobre un buffer circular de 200 m alrededor del centroide de la parcela, utilizando la función <code>reduceRegion()</code> de GEE con escala de 10 m. Adicionalmente, se calculó el ratio VV−VH (dB) como variable derivada, con el propósito de capturar diferencias en la respuesta dieléctrica del suelo entre polarizaciones <span class="citation" data-cites="roy2025retrieval">(<a href="#ref-roy2025retrieval" role="doc-biblioref">Roy et&nbsp;al. 2025</a>)</span>. La <a href="#tbl-sar" class="quarto-xref">Tabla&nbsp;2</a> resume las imágenes seleccionadas y los valores extraídos por período.</p>
+<div id="tbl-sar" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sar-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Tabla&nbsp;2: Imágenes Sentinel-1 seleccionadas y valores de backscatter extraídos por período.
+</figcaption>
+<div aria-describedby="tbl-sar-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 22%">
+<col style="width: 21%">
+<col style="width: 15%">
+<col style="width: 15%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"><strong>Período campo</strong></th>
+<th style="text-align: center;"><strong>Fecha imagen</strong></th>
+<th style="text-align: center;"><strong>VV (dB)</strong></th>
+<th style="text-align: center;"><strong>VH (dB)</strong></th>
+<th style="text-align: center;"><strong>Ratio VV−VH (dB)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">P1_Nov22 (2022-11-29)</td>
+<td style="text-align: center;">2022-12-03</td>
+<td style="text-align: center;">−5,53</td>
+<td style="text-align: center;">−15,97</td>
+<td style="text-align: center;">10,43</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">P2_Ene20 (2023-01-20)</td>
+<td style="text-align: center;">2023-01-20</td>
+<td style="text-align: center;">−5,91</td>
+<td style="text-align: center;">−16,05</td>
+<td style="text-align: center;">10,14</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">P3_Ene31 (2023-01-31)</td>
+<td style="text-align: center;">2023-02-01</td>
+<td style="text-align: center;">−6,10</td>
+<td style="text-align: center;">−15,99</td>
+<td style="text-align: center;">9,88</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</section>
+<section id="preprocesamiento-y-limpieza-de-datos" class="level3" data-number="3.4">
+<h3 data-number="3.4" class="anchored" data-anchor-id="preprocesamiento-y-limpieza-de-datos"><span class="header-section-number">3.4</span> Preprocesamiento y limpieza de datos</h3>
+<p>La limpieza de los datos in situ se realizó en R (v4.4) siguiendo un protocolo de cuatro pasos. En primer lugar, se verificó la ausencia de valores faltantes (NA) en todas las variables, confirmándose que el conjunto de datos estaba completo. En segundo lugar, se revisó que los valores de cada variable se encontraran dentro de rangos agronómicamente razonables (H: 0–100 %; T: 5–40 °C; pH: 4–9; CE: 0–300 µS/cm; N, P: 0–20 mg/kg; K: 0–30 mg/kg), sin encontrarse valores fuera de rango. En tercer lugar, se aplicó el test de Grubbs (α = 0,05) para la detección de valores atípicos univariados en las variables H, T, CE y pH, por período <span class="citation" data-cites="grubbs1969procedures">(<a href="#ref-grubbs1969procedures" role="doc-biblioref">Grubbs 1969</a>)</span>. Se identificaron dos outliers: uno en CE durante P3_Ene31 (p = 0,039) y otro en pH durante P1_Nov22 (p = 0,020), ambos tratados mediante sustitución por la mediana del período correspondiente. Finalmente, se verificó la ausencia de duplicados espaciales (mismas coordenadas X, Y dentro del mismo período).</p>
+</section>
+<section id="normalización-de-variables" class="level3" data-number="3.5">
+<h3 data-number="3.5" class="anchored" data-anchor-id="normalización-de-variables"><span class="header-section-number">3.5</span> Normalización de variables</h3>
+<p>Previo al modelado, las seis variables predictoras (T, pH, CE, N, P, K) fueron normalizadas para eliminar el efecto de escala. La elección del método de normalización se basó en el test de Shapiro-Wilk (α = 0,05): las variables con distribución normal se estandarizaron mediante z-score [(x − μ)/σ]; las variables sin distribución normal se escalaron mediante Min-Max al rango [0, 1] [(x − x<sub>mín</sub>)/(x<sub>máx</sub> − x<sub>mín</sub>)]. Todas las variables predictoras resultaron no normales (p &lt; 0,0002 en todos los casos), por lo que se aplicó Min-Max a la totalidad de las variables. La variable objetivo H no fue normalizada para el entrenamiento del modelo, manteniéndose en su escala original (%) para facilitar la interpretación de las métricas de error.</p>
+</section>
+<section id="análisis-exploratorio-de-datos" class="level3" data-number="3.6">
+<h3 data-number="3.6" class="anchored" data-anchor-id="análisis-exploratorio-de-datos"><span class="header-section-number">3.6</span> Análisis exploratorio de datos</h3>
+<p>El análisis exploratorio (EDA) se estructuró en cuatro bloques. El primer bloque consistió en la caracterización distribucional de todas las variables mediante histogramas por período y diagramas de caja y bigotes de H. El segundo bloque evaluó las correlaciones bivariadas entre H y cada variable predictora mediante el coeficiente de correlación de Pearson (r), clasificando la asociación como fuerte (r ≥ 0,7), moderada (0,4 ≤ r &lt; 0,7), débil (0,2 ≤ r &lt; 0,4) o muy débil (r &lt; 0,2), con un nivel de significancia de α = 0,05. El tercer bloque analizó la multicolinealidad entre predictoras mediante el Factor de Inflación de la Varianza (VIF), ajustando un modelo lineal auxiliar (H ~ T + pH + CE + N + P + K) con el paquete <code>car</code> de R. Valores de VIF &gt; 10 se consideraron indicativos de multicolinealidad grave. El cuarto bloque comprendió la exploración espacial de H mediante mapas de puntos georreferenciados por período y la evolución temporal del promedio de H con su banda de ±1 desviación estándar.</p>
+</section>
+<section id="modelo-random-forest" class="level3" data-number="3.7">
+<h3 data-number="3.7" class="anchored" data-anchor-id="modelo-random-forest"><span class="header-section-number">3.7</span> Modelo Random Forest</h3>
+<p>Se entrenó un modelo de regresión Random Forest (RF) utilizando el paquete <code>randomForest</code> (v4.7) de R <span class="citation" data-cites="wiener2003classification">(<a href="#ref-wiener2003classification" role="doc-biblioref">Wiener y M. 2003</a>)</span>. El RF es un método de ensamble basado en la construcción de múltiples árboles de decisión a partir de muestras bootstrap del conjunto de entrenamiento, combinando sus predicciones mediante promediado para reducir la varianza y mejorar la generalización <span class="citation" data-cites="breiman2001random">(<a href="#ref-breiman2001random" role="doc-biblioref">Breiman 2001</a>)</span>. Con base en los resultados del EDA, se excluyeron las variables N, P y K por presentar multicolinealidad grave (VIF &gt; 30), resultando en seis variables predictoras finales: T, pH, CE, VV_dB, VH_dB y ratio_VV_VH. La variable respuesta fue H (%).</p>
+<p>El conjunto de datos (n = 120) se dividió en entrenamiento (80 %, n = 97) y prueba (20 %, n = 23) mediante partición estratificada con la función <code>createDataPartition()</code> del paquete <code>caret</code>, fijando una semilla aleatoria (<code>set.seed(42)</code>) para garantizar la reproducibilidad. Los hiperparámetros del modelo fueron: número de árboles (ntree = 500) y número de variables consideradas en cada nodo de división (mtry = 2, equivalente a floor(p/3) para regresión con p = 6 predictoras). Se entrenó adicionalmente un modelo de referencia sin variables SAR (predictoras: T, pH, CE; mtry = 1) para cuantificar el aporte marginal de Sentinel-1.</p>
+<p>El desempeño de ambos modelos se evaluó en el conjunto de prueba mediante tres métricas: coeficiente de determinación (R²), raíz del error cuadrático medio (RMSE, %) y error absoluto medio (MAE, %). Para evaluar la capacidad de generalización temporal del modelo, se aplicó adicionalmente una validación cruzada Leave-One-Out (LOO) por período fenológico, estrategia recomendada cuando el número de grupos temporales es reducido <span class="citation" data-cites="lakra2024soil">(<a href="#ref-lakra2024soil" role="doc-biblioref">Lakra et&nbsp;al. 2024</a>)</span>: en cada iteración se entrenó el modelo con los dos períodos restantes y se evaluó sobre el período excluido. La importancia de las variables se cuantificó mediante el criterio %IncMSE (porcentaje de incremento en el error cuadrático medio al permutar aleatoriamente cada variable), métrica estándar en modelos RF de regresión <span class="citation" data-cites="breiman2001random">(<a href="#ref-breiman2001random" role="doc-biblioref">Breiman 2001</a>)</span>. Todo el flujo de trabajo fue implementado en R (v4.4), con acceso a GEE a través del paquete rgee (v1.1.8; <span class="citation" data-cites="aybar2020rgee">Aybar et&nbsp;al. (<a href="#ref-aybar2020rgee" role="doc-biblioref">2020</a>)</span>). La (<a href="#fig-esquema" class="quarto-xref">Figura&nbsp;2</a>) resume el flujo metodológico completo.</p>
+<div id="fig-esquema" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-esquema-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="media/image2.png" class="img-fluid figure-img" style="width:90.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-esquema-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;2: Flujo metodológico desarrollado en el estudio. <strong>Fuente:</strong> elaboración propia.
+</figcaption>
+</figure>
+</div>
+</section>
+</section>
+<section id="resultados" class="level2" data-number="4">
+<h2 data-number="4" class="anchored" data-anchor-id="resultados"><span class="header-section-number">4</span> Resultados</h2>
+<section id="preprocesamiento-y-estadísticas-descriptivas" class="level3" data-number="4.1">
+<h3 data-number="4.1" class="anchored" data-anchor-id="preprocesamiento-y-estadísticas-descriptivas"><span class="header-section-number">4.1</span> Preprocesamiento y estadísticas descriptivas</h3>
+<p>El conjunto de datos integrado constó de 120 registros completos (40 nodos × 3 períodos), sin valores faltantes en ninguna variable. La verificación de rangos confirmó que todos los valores se encontraban dentro de los límites agronómicamente esperados. El test de Grubbs identificó dos valores atípicos: uno en conductividad eléctrica (CE) durante P3_Ene31 (Nodo 15, p = 0,039) y otro en pH durante P1_Nov22 (Nodo 1 y Nodo 3, p = 0,020), ambos reemplazados por la mediana del período correspondiente (CE = 11 µS/cm y CE = 58,5–58,75 µS/cm, respectivamente).</p>
+<p>La humedad volumétrica del suelo (H) presentó una tendencia decreciente a lo largo del período de estudio, pasando de una media de 32,2 % (DE = 2,14 %) en noviembre de 2022 a 29,2 % (DE = 3,39 %) a finales de enero de 2023, lo que representa una reducción de aproximadamente 3 puntos porcentuales en dos meses. La mayor variabilidad espacial se registró en P3_Ene31, con valores que oscilaron entre 22,1 % y 36,8 % (<a href="#fig-boxplot" class="quarto-xref">Figura&nbsp;3</a>). Este patrón es consistente con la transición de la temporada lluviosa a la temporada seca en el altiplano bogotano.</p>
+<div id="fig-boxplot" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-boxplot-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="media/image3.png" class="img-fluid figure-img" style="width:80.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-boxplot-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;3: Distribución de la humedad volumétrica del suelo por período de medición. Las cajas representan el rango intercuartílico; la línea central, la mediana; y los puntos, las observaciones individuales.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="normalización-de-variables-1" class="level3" data-number="4.2">
+<h3 data-number="4.2" class="anchored" data-anchor-id="normalización-de-variables-1"><span class="header-section-number">4.2</span> Normalización de variables</h3>
+<p>El test de Shapiro-Wilk rechazó la hipótesis de normalidad para todas las variables predictoras (p &lt; 0,0002 en todos los casos), por lo que se aplicó el método Min-Max a la totalidad de ellas, escalándolas al rango [0, 1]. Tras la normalización, todas las variables presentaron mínimos de 0 y máximos de 1, con medias entre 0,29 y 0,39 (<a href="#fig-normalizacion" class="quarto-xref">Figura&nbsp;4</a>). La variable objetivo H fue conservada en su escala original (%) para el entrenamiento del modelo.</p>
+<div id="fig-normalizacion" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-normalizacion-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="media/image4.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-normalizacion-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;4: Distribuciones de las variables predictoras antes (naranja) y después (azul) de la normalización Min-Max. La forma de las distribuciones se conserva; únicamente cambia la escala.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="análisis-exploratorio-de-datos-1" class="level3" data-number="4.3">
+<h3 data-number="4.3" class="anchored" data-anchor-id="análisis-exploratorio-de-datos-1"><span class="header-section-number">4.3</span> Análisis exploratorio de datos</h3>
+<p>Las correlaciones de Pearson entre H y las variables predictoras fueron todas estadísticamente significativas (p &lt; 0,05), aunque de magnitud moderada a débil. La conductividad eléctrica (CE) presentó la correlación más fuerte con H (r = 0,41, p &lt; 0,001), clasificada como moderada, mientras que el pH mostró una correlación negativa débil (r = −0,24, p = 0,009). Las variables N, P y K presentaron correlaciones débiles con H (r entre 0,35 y 0,37), pero con multicolinealidad grave entre sí (VIF &gt; 30), como se detalla en la <a href="#tbl-correlaciones" class="quarto-xref">Tabla&nbsp;3</a>.</p>
+<div id="tbl-correlaciones" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-correlaciones-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Tabla&nbsp;3: Correlaciones de Pearson entre la humedad del suelo (H) y las variables predictoras. <em>Nota. Fuerza clasificada según |r|: moderada ≥ 0,4; débil 0,2–0,4.</em>
+</figcaption>
+<div aria-describedby="tbl-correlaciones-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 15%">
+<col style="width: 20%">
+<col style="width: 14%">
+<col style="width: 13%">
+<col style="width: 21%">
+<col style="width: 15%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;"><strong>Variable</strong></th>
+<th style="text-align: center;"><strong>r de Pearson</strong></th>
+<th style="text-align: center;"><strong>p-valor</strong></th>
+<th style="text-align: center;"><strong>Fuerza</strong></th>
+<th style="text-align: center;"><strong>Significativa</strong></th>
+<th style="text-align: center;"><strong>Decisión</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">T</td>
+<td style="text-align: center;">−0,386</td>
+<td style="text-align: center;">&lt; 0,001</td>
+<td style="text-align: center;">Débil</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">REVISAR</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">pH</td>
+<td style="text-align: center;">−0,237</td>
+<td style="text-align: center;">0,009</td>
+<td style="text-align: center;">Débil</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">REVISAR</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">CE</td>
+<td style="text-align: center;">0,408</td>
+<td style="text-align: center;">&lt; 0,001</td>
+<td style="text-align: center;">Moderada</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">MANTENER</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">N</td>
+<td style="text-align: center;">0,348</td>
+<td style="text-align: center;">&lt; 0,001</td>
+<td style="text-align: center;">Débil</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">REVISAR</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">P</td>
+<td style="text-align: center;">0,373</td>
+<td style="text-align: center;">&lt; 0,001</td>
+<td style="text-align: center;">Débil</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">REVISAR</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">K</td>
+<td style="text-align: center;">0,364</td>
+<td style="text-align: center;">&lt; 0,001</td>
+<td style="text-align: center;">Débil</td>
+<td style="text-align: center;">Sí</td>
+<td style="text-align: center;">REVISAR</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>El análisis de multicolinealidad reveló valores de VIF graves para N (33,2), P (64,7) y K (103,9), indicando una colinealidad casi perfecta entre estas tres variables, lo que es coherente con sus correlaciones entre sí superiores a r = 0,95 (<a href="#fig-matriz" class="quarto-xref">Figura&nbsp;5</a>). En consecuencia, N, P y K fueron excluidas del modelo Random Forest. Las variables T (VIF = 2,6), pH (VIF = 1,6) y CE (VIF = 18,9) presentaron valores aceptables o moderados y fueron retenidas.</p>
+<div id="fig-matriz" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-matriz-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="media/image5.png" class="img-fluid figure-img" style="width:80.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-matriz-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;5: Matriz de correlación de Pearson entre todas las variables del estudio. Los colores azules indican correlaciones positivas y los rojos, negativas. Nótese la alta colinealidad entre CE, N, P y K (r &gt; 0,95).
+</figcaption>
+</figure>
+</div>
+<p>El análisis espacial de H mostró una distribución heterogénea dentro de la parcela en los tres períodos, sin un patrón espacial claramente estructurado (<a href="#fig-espacial" class="quarto-xref">Figura&nbsp;6</a>). La evolución temporal confirmó la tendencia descendente de la humedad media, con un incremento de la variabilidad espacial hacia el tercer período (<a href="#fig-temporal" class="quarto-xref">Figura&nbsp;7</a>).</p>
+<div id="fig-espacial" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-espacial-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="media/image6.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-espacial-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;6: Distribución espacial de la humedad volumétrica del suelo (H) por período. El tamaño y color de cada punto representa el valor de H en cada nodo sensor.
+</figcaption>
+</figure>
+</div>
+<div id="fig-temporal" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-temporal-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="media/image7.png" class="img-fluid figure-img" style="width:80.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-temporal-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;7: Evolución temporal de la humedad media (±1 DE) a lo largo de los tres períodos de medición.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="backscatter-sentinel-1-extraído" class="level3" data-number="4.4">
+<h3 data-number="4.4" class="anchored" data-anchor-id="backscatter-sentinel-1-extraído"><span class="header-section-number">4.4</span> Backscatter Sentinel-1 extraído</h3>
+<p>Con la corrección del sistema de referencia (EPSG:32618), el centroide de la parcela quedó ubicado en las coordenadas −74,045°O, 4,799°N, correspondientes al campus norte de la U.D.C.A. en Bogotá. Para cada período se identificó y seleccionó la imagen Sentinel-1 más cercana temporalmente. Los tres períodos disponen de imágenes distintas, con valores de backscatter que muestran una variación temporal coherente: VV osciló entre −5,53 dB (P1) y −6,10 dB (P3), mientras que VH se mantuvo relativamente estable entre −15,97 y −16,05 dB. El ratio VV−VH disminuyó progresivamente de 10,43 dB en noviembre a 9,88 dB en febrero, lo que podría reflejar cambios en las condiciones de superficie asociados a la reducción de humedad observada en los datos in situ (<a href="#tbl-sar" class="quarto-xref">Tabla&nbsp;2</a>).</p>
+</section>
+<section id="desempeño-del-modelo-random-forest" class="level3" data-number="4.5">
+<h3 data-number="4.5" class="anchored" data-anchor-id="desempeño-del-modelo-random-forest"><span class="header-section-number">4.5</span> Desempeño del modelo Random Forest</h3>
+<p>El modelo RF con variables SAR (T + pH + CE + VV_dB + VH_dB + ratio_VV_VH) explicó el 38,98 % de la varianza de H en el conjunto de prueba (R² = 0,3898), con un RMSE de 2,28 % y un MAE de 1,88 %. El modelo sin variables SAR (T + pH + CE) alcanzó un R² ligeramente superior (0,4109) y un RMSE de 2,24 %, siendo marginalmente más preciso. La diferencia entre ambos modelos fue mínima (ΔR² = −0,021; ΔRMSE = +0,04 %), lo que indica que la incorporación de Sentinel-1 no aportó información predictiva adicional relevante en este contexto (<a href="#tbl-metricas" class="quarto-xref">Tabla&nbsp;4</a>).</p>
+<div id="tbl-metricas" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-metricas-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Tabla&nbsp;4: Métricas de desempeño de los modelos Random Forest en el conjunto de prueba (n = 23). <em>Nota. Partición estratificada 80/20; set.seed(42). ntree = 500; mtry = 2 (con SAR) y mtry = 1 (sin SAR).</em>
+</figcaption>
+<div aria-describedby="tbl-metricas-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;"><strong>Modelo</strong></th>
+<th style="text-align: center;"><strong>R²</strong></th>
+<th style="text-align: center;"><strong>RMSE (%)</strong></th>
+<th style="text-align: center;"><strong>MAE (%)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Con SAR (T + pH + CE + VV + VH + ratio)</td>
+<td style="text-align: center;">0,3898</td>
+<td style="text-align: center;">2,2837</td>
+<td style="text-align: center;">1,8830</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Sin SAR (T + pH + CE)</td>
+<td style="text-align: center;">0,4109</td>
+<td style="text-align: center;">2,2438</td>
+<td style="text-align: center;">1,8540</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>El gráfico de valores reales vs.&nbsp;predichos (<a href="#fig-predicho" class="quarto-xref">Figura&nbsp;8</a>) evidenció que el modelo tiende a sobreestimar H en los nodos con valores bajos (P3_Ene31, H &lt; 28 %) y a subestimar en los nodos con valores altos (P1_Nov22, H &gt; 33 %), con una compresión característica de las predicciones hacia la media.</p>
+<div id="fig-predicho" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-predicho-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="media/image8.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-predicho-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;8: Valores reales vs.&nbsp;predichos de H para los modelos con y sin variables SAR. La línea discontinua representa la predicción perfecta (pendiente = 1). Los colores indican el período de medición.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="importancia-de-variables" class="level3" data-number="4.6">
+<h3 data-number="4.6" class="anchored" data-anchor-id="importancia-de-variables"><span class="header-section-number">4.6</span> Importancia de variables</h3>
+<p>La variable más importante para la predicción de H fue CE (%IncMSE = 18,24), seguida por pH (8,93) y el ratio VV−VH (8,47). Notablemente, el ratio VV−VH superó en importancia a T (7,98), VV_dB (7,29) y VH_dB (3,77), sugiriendo que la relación entre polarizaciones captura información complementaria a las variables in situ (<a href="#fig-importancia" class="quarto-xref">Figura&nbsp;9</a>, <a href="#tbl-importancia" class="quarto-xref">Tabla&nbsp;5</a>).</p>
+<div id="tbl-importancia" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-importancia-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Tabla&nbsp;5: Importancia de variables del modelo Random Forest con SAR (%IncMSE e IncNodePurity). <em>Nota. Ordenado de mayor a menor %IncMSE. SAR = variable derivada de Sentinel-1.</em>
+</figcaption>
+<div aria-describedby="tbl-importancia-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: center;"><strong>Variable</strong></th>
+<th style="text-align: center;"><strong>%IncMSE</strong></th>
+<th style="text-align: center;"><strong>IncNodePurity</strong></th>
+<th style="text-align: center;"><strong>Tipo</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">CE</td>
+<td style="text-align: center;">18,24</td>
+<td style="text-align: center;">242,11</td>
+<td style="text-align: center;">In situ</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">pH</td>
+<td style="text-align: center;">8,93</td>
+<td style="text-align: center;">164,12</td>
+<td style="text-align: center;">In situ</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">ratio_VV_VH</td>
+<td style="text-align: center;">8,47</td>
+<td style="text-align: center;">23,59</td>
+<td style="text-align: center;">SAR</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">T</td>
+<td style="text-align: center;">7,98</td>
+<td style="text-align: center;">119,54</td>
+<td style="text-align: center;">In situ</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">VV_dB</td>
+<td style="text-align: center;">7,29</td>
+<td style="text-align: center;">23,78</td>
+<td style="text-align: center;">SAR</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">VH_dB</td>
+<td style="text-align: center;">3,77</td>
+<td style="text-align: center;">8,59</td>
+<td style="text-align: center;">SAR</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<div id="fig-importancia" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-importancia-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="media/image9.png" class="img-fluid figure-img" style="width:80.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-importancia-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;9: Importancia de variables del modelo RF medida como %IncMSE. Todos los valores son positivos, indicando que todas las variables contribuyen a la predicción.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="análisis-de-residuales-y-convergencia" class="level3" data-number="4.7">
+<h3 data-number="4.7" class="anchored" data-anchor-id="análisis-de-residuales-y-convergencia"><span class="header-section-number">4.7</span> Análisis de residuales y convergencia</h3>
+<p>El análisis de residuales del modelo con SAR mostró una distribución asimétrica por período: los residuales de P3_Ene31 fueron predominantemente negativos (subestimación), mientras que los de P1_Nov22 fueron predominantemente positivos (sobreestimación) (<a href="#fig-residuales" class="quarto-xref">Figura&nbsp;10</a>).</p>
+<div id="fig-residuales" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-residuales-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="media/image10.png" class="img-fluid figure-img" style="width:80.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-residuales-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;10: Residuales del modelo RF con SAR en función de H predicha. La línea discontinua representa el residual cero. El patrón por período indica sesgo sistemático entre fechas de medición.
+</figcaption>
+</figure>
+</div>
+<p>La curva de convergencia del MSE mostró una estabilización a partir de aproximadamente 150 árboles, confirmando que ntree = 500 es suficiente para garantizar la estabilidad del modelo (<a href="#fig-convergencia" class="quarto-xref">Figura&nbsp;11</a>). El MSE de entrenamiento se estabilizó en torno a 6,29, coherente con el R² de entrenamiento del 25,4 %.</p>
+<div id="fig-convergencia" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-convergencia-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="media/image11.png" class="img-fluid figure-img" style="width:80.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-convergencia-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;11: Convergencia del error cuadrático medio (MSE) en función del número de árboles del modelo RF. La curva se estabiliza aproximadamente a partir de los 150 árboles.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="validación-cruzada-loo-por-período" class="level3" data-number="4.8">
+<h3 data-number="4.8" class="anchored" data-anchor-id="validación-cruzada-loo-por-período"><span class="header-section-number">4.8</span> Validación cruzada LOO por período</h3>
+<p>La validación LOO por período reveló que el modelo carece de capacidad de generalización temporal: los R² en todos los períodos fueron negativos (P1_Nov22: −0,057; P2_Ene20: −0,277; P3_Ene31: −0,181), con un promedio de −0,171 (<a href="#tbl-loo" class="quarto-xref">Tabla&nbsp;6</a>).</p>
+<div id="tbl-loo" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-loo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Tabla&nbsp;6: Resultados de la validación cruzada Leave-One-Out (LOO) por período fenológico. <em>Nota. En cada iteración, el modelo se entrena con los dos períodos restantes y se evalúa sobre el período excluido.</em>
+</figcaption>
+<div aria-describedby="tbl-loo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;"><strong>Período excluido</strong></th>
+<th style="text-align: center;"><strong>R²</strong></th>
+<th style="text-align: center;"><strong>RMSE (%)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">P1_Nov22 (2022-11-29)</td>
+<td style="text-align: center;">−0,057</td>
+<td style="text-align: center;">2,170</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">P2_Ene20 (2023-01-20)</td>
+<td style="text-align: center;">−0,277</td>
+<td style="text-align: center;">2,596</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">P3_Ene31 (2023-01-31)</td>
+<td style="text-align: center;">−0,181</td>
+<td style="text-align: center;">3,640</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Promedio</strong></td>
+<td style="text-align: center;"><strong>−0,171</strong></td>
+<td style="text-align: center;"><strong>2,802</strong></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</section>
+</section>
+<section id="discusión" class="level2" data-number="5">
+<h2 data-number="5" class="anchored" data-anchor-id="discusión"><span class="header-section-number">5</span> Discusión</h2>
+<p>La tendencia descendente de la humedad volumétrica media entre noviembre de 2022 (32,2 %) y finales de enero de 2023 (29,2 %) es coherente con el régimen climático del altiplano bogotano, donde el período diciembre–febrero corresponde a una temporada seca relativa con mayor radiación solar y menor precipitación. El incremento de la variabilidad espacial en P3_Ene31 (DE = 3,39 %) respecto a P1_Nov22 (DE = 2,14 %) sugiere que hacia el final del estudio la distribución de la humedad dentro de la parcela se volvió más heterogénea, comportamiento consistente con lo reportado en cultivos hortícolas bajo déficit hídrico creciente <span class="citation" data-cites="lloret2021wireless">(<a href="#ref-lloret2021wireless" role="doc-biblioref">Lloret et&nbsp;al. 2021</a>)</span>.</p>
+<p>La conductividad eléctrica (CE) fue la variable predictora más importante del modelo (%IncMSE = 18,24), resultado que es físicamente consistente: la CE del suelo depende directamente del contenido de agua en los poros, ya que el agua actúa como medio conductor de iones disueltos <span class="citation" data-cites="turkeltaub2022soil ratshiedana2023determination">(<a href="#ref-turkeltaub2022soil" role="doc-biblioref">Turkeltaub et&nbsp;al. 2022</a>; <a href="#ref-ratshiedana2023determination" role="doc-biblioref">Ratshiedana et&nbsp;al. 2023</a>)</span>. Su correlación de Pearson con H fue la más alta del conjunto (r = 0,41), lo que confirma su utilidad como proxy del estado hídrico del suelo. La exclusión de N, P y K por multicolinealidad grave (VIF &gt; 30) fue una decisión metodológicamente necesaria: su covariación casi perfecta (r &gt; 0,95) indica que los tres nutrientes responden a un único factor subyacente común, probablemente el régimen uniforme de fertilización, e incluirlos habría incrementado la varianza de los estimadores sin aportar información adicional <span class="citation" data-cites="breiman2001random lamichhane2025soil">(<a href="#ref-breiman2001random" role="doc-biblioref">Breiman 2001</a>; <a href="#ref-lamichhane2025soil" role="doc-biblioref">Lamichhane, Mehan, y Mankin 2025</a>)</span>.</p>
+<p>El hallazgo central de este estudio es que la incorporación de variables SAR (VV_dB, VH_dB, ratio_VV_VH) no mejoró el desempeño del modelo (ΔR² = −0,021; ΔRMSE = +0,04 %). La explicación más plausible no radica en una limitación intrínseca del sensor, sino en un problema metodológico de desajuste de escala espacial: los valores de backscatter fueron extraídos como la media dentro de un buffer de 200 m, produciendo un único valor SAR para los 40 nodos de cada período. Esto convierte las variables SAR en indicadores de período y no en predictoras de la variabilidad espacial intra-parcela que el modelo intenta capturar. Este fenómeno, conocido en la literatura como <em>spatial support mismatch</em>, ha sido identificado como uno de los desafíos más persistentes en la integración de datos SAR con mediciones in situ a escala de campo <span class="citation" data-cites="rahmati2026soil yu2024empirical">(<a href="#ref-rahmati2026soil" role="doc-biblioref">Rahmati et&nbsp;al. 2026</a>; <a href="#ref-yu2024empirical" role="doc-biblioref">Yu, Malone, y Renzullo 2024</a>)</span>. Roy et al. <span class="citation" data-cites="roy2025retrieval">(<a href="#ref-roy2025retrieval" role="doc-biblioref">2025</a>)</span> señalan que para obtener estimaciones válidas con Sentinel-1 a escala de parcela es necesario que los nodos de muestreo estén distribuidos sobre píxeles espacialmente distintos, condición difícil de cumplir en parcelas de menos de 20 × 10 m como la de este estudio. No obstante, el ratio VV−VH resultó ser la tercera variable más importante (%IncMSE = 8,47), lo que sugiere que su variación temporal coherente con la reducción de humedad observada in situ aporta información de tendencia hídrica a escala de período, aunque insuficiente para mejorar la predicción espacial nodo a nodo.</p>
+<p>Los valores de R² negativos en la validación LOO (promedio = −0,171) indican ausencia de generalización temporal del modelo. Este resultado es esperado dado el diseño del estudio: con solo tres períodos disponibles, el modelo entrenado con dos períodos carece de suficiente diversidad temporal para predecir condiciones no observadas. Lamichhane et al. <span class="citation" data-cites="lamichhane2025soil">(<a href="#ref-lamichhane2025soil" role="doc-biblioref">2025</a>)</span> y Lakra et al. <span class="citation" data-cites="lakra2024soil">(<a href="#ref-lakra2024soil" role="doc-biblioref">2024</a>)</span> coinciden en señalar que la transferibilidad temporal de los modelos RF para humedad del suelo requiere series temporales extensas; estudios con buen desempeño en validación cruzada temporal típicamente cuentan con varios años de datos y decenas de fechas de muestreo <span class="citation" data-cites="tefera2026integrating">(<a href="#ref-tefera2026integrating" role="doc-biblioref">Tefera et&nbsp;al. 2026</a>)</span>. El RMSE en el conjunto de prueba (2,28 %) es razonable en términos absolutos dado el rango de H de la parcela (14,7 puntos porcentuales), pero el R² de 0,39 limita la utilidad operativa del modelo.</p>
+<p>Entre las limitaciones adicionales del estudio se destacan tres. En primer lugar, no se comparó el modelo RF con otros algoritmos como SVR, cuyo desempeño en condiciones de datos escasos podría ser diferente. En segundo lugar, no se incorporaron variables auxiliares de percepción remota como el NDVI (Sentinel-2) o índices de humedad, cuya inclusión podría corregir parcialmente el efecto de la cobertura vegetal sobre el backscatter SAR <span class="citation" data-cites="rahmati2026soil">(<a href="#ref-rahmati2026soil" role="doc-biblioref">Rahmati et&nbsp;al. 2026</a>)</span>. En tercer lugar, el conjunto de datos proviene de un único sitio experimental con tres fechas de medición, lo que restringe la representatividad espacial y temporal de los resultados. Futuros estudios deberían considerar series temporales más largas, extracción de backscatter por píxel individual en lugar de promedios y la comparación sistemática de algoritmos de ML para establecer el método más adecuado para parcelas hortícolas.</p>
+</section>
+<section id="conclusiones" class="level2" data-number="6">
+<h2 data-number="6" class="anchored" data-anchor-id="conclusiones"><span class="header-section-number">6</span> Conclusiones</h2>
+<ol type="1">
+<li><p>El flujo de trabajo implementado en R y GEE permitió integrar datos de sensores in situ y backscatter Sentinel-1 en un modelo Random Forest para la estimación de humedad del suelo en una parcela hortícola en Bogotá. La conductividad eléctrica del suelo resultó ser el predictor más importante, confirmando su valor como proxy del estado hídrico del suelo a escala de nodo, mientras que las variables N, P y K debieron excluirse por multicolinealidad grave, evidenciando la necesidad de un análisis riguroso de redundancia antes del modelado.</p></li>
+<li><p>La incorporación de variables SAR de Sentinel-1 no mejoró el desempeño del modelo respecto al modelo basado únicamente en variables in situ (R² con SAR = 0,39 vs.&nbsp;sin SAR = 0,41). Este resultado se explica principalmente por el desajuste de escala espacial entre el backscatter extraído como promedio de todo el área y las mediciones puntuales de los nodos, lo que convierte las variables SAR en indicadores de período y no de variabilidad espacial intra-parcela. No obstante, el ratio VV−VH mostró una variación temporal coherente con la reducción de humedad observada, lo que sugiere su potencial como indicador de tendencia hídrica cuando se dispone de series temporales más largas.</p></li>
+<li><p>El modelo careció de capacidad de generalización temporal, con R² negativos en la validación cruzada LOO por período, resultado causado por el reducido número de fechas de muestreo (n = 3) y al tamaño muestral limitado. Para mejorar la robustez del modelo en contextos similares se recomienda ampliar la serie temporal a múltiples campañas de campo, extraer el backscatter SAR por píxel individual asignado a cada nodo, e incorporar variables auxiliares como el NDVI para corregir el efecto de la cobertura vegetal sobre la señal radar.</p></li>
+</ol>
+</section>
+<section id="anexos" class="level2" data-number="7">
+<h2 data-number="7" class="anchored" data-anchor-id="anexos"><span class="header-section-number">7</span> Anexos</h2>
+<p>En el siguiente repositorio se encuentran albergados los datos empleados en el estudio, así como el código y resultados obtenidos:</p>
+<p><a href="https://github.com/valramirezlo-glitch/Programaci-n-en-SIG-Proyecto-final-" class="uri">https://github.com/valramirezlo-glitch/Programaci-n-en-SIG-Proyecto-final-</a></p>
+</section>
+<section id="referencias" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="referencias">Referencias</h2>
+<div id="refs" class="references csl-bib-body hanging-indent" data-entry-spacing="0" role="list">
+<div id="ref-aybar2020rgee" class="csl-entry" role="listitem">
+Aybar, C., Q. Wu, L. Bautista, R. Yali, y A. Barja. 2020. <span>«rgee: An R package for interacting with Google Earth Engine»</span>. <em>Journal of Open Source Software</em> 5 (51). <a href="https://doi.org/10.21105/joss.02272">https://doi.org/10.21105/joss.02272</a>.
+</div>
+<div id="ref-bauermarschallinger2019toward" class="csl-entry" role="listitem">
+Bauer-Marschallinger, B., V. Freeman, S. Cao, C. Paulik, S. Schaufler, T. Stachl, S. Modanesi, et&nbsp;al. 2019. <span>«Toward Global Soil Moisture Monitoring with Sentinel-1: Harnessing Assets and Overcoming Obstacles»</span>. <em>IEEE Transactions on Geoscience and Remote Sensing</em> 57 (1). <a href="https://doi.org/10.1109/TGRS.2018.2858004">https://doi.org/10.1109/TGRS.2018.2858004</a>.
+</div>
+<div id="ref-breiman2001random" class="csl-entry" role="listitem">
+Breiman, L. 2001. <span>«Random forests»</span>. <em>Machine Learning</em> 45 (1): 5-32. <a href="https://doi.org/10.1023/A:1010933404324">https://doi.org/10.1023/A:1010933404324</a>.
+</div>
+<div id="ref-chartzoulakis2015sustainable" class="csl-entry" role="listitem">
+Chartzoulakis, K., y M. Bertaki. 2015. <span>«Sustainable Water Management in Agriculture under Climate Change»</span>. <em>Agriculture and Agricultural Science Procedia</em> 4. <a href="https://doi.org/10.1016/j.aaspro.2015.03.011">https://doi.org/10.1016/j.aaspro.2015.03.011</a>.
+</div>
+<div id="ref-grubbs1969procedures" class="csl-entry" role="listitem">
+Grubbs, F. E. 1969. <span>«Procedures for Detecting Outlying Observations in Samples»</span>. <em>Technometrics</em> 11 (1). <a href="https://doi.org/10.1080/00401706.1969.10490657">https://doi.org/10.1080/00401706.1969.10490657</a>.
+</div>
+<div id="ref-jaramillo2013buenas" class="csl-entry" role="listitem">
+Jaramillo, J. 2013. <span>«Buenas prácticas agrícolas (BPA) en la producción de hortalizas»</span>. Corporación Colombiana de Investigación Agropecuaria (CORPOICA). <a href="https://repository.agrosavia.co">https://repository.agrosavia.co</a>.
+</div>
+<div id="ref-lakra2024soil" class="csl-entry" role="listitem">
+Lakra, D., S. Pipil, P. K. Srivastava, S. K. Singh, M. Gupta, y R. Prasad. 2024. <span>«Soil moisture retrieval over agricultural region through machine learning and sentinel 1 observations»</span>. <em>Frontiers in Remote Sensing</em> 5. <a href="https://doi.org/10.3389/frsen.2024.1513620">https://doi.org/10.3389/frsen.2024.1513620</a>.
+</div>
+<div id="ref-lamichhane2025soil" class="csl-entry" role="listitem">
+Lamichhane, M., S. Mehan, y K. R. Mankin. 2025. <span>«Soil Moisture Prediction Using Remote Sensing and Machine Learning Algorithms: A Review on Progress, Challenges, and Opportunities»</span>. <em>Remote Sensing</em> 17 (14). <a href="https://doi.org/10.3390/rs17142397">https://doi.org/10.3390/rs17142397</a>.
+</div>
+<div id="ref-lloret2021wireless" class="csl-entry" role="listitem">
+Lloret, J., S. Sendra, L. Garcia, y J. M. Jimenez. 2021. <span>«A wireless sensor network deployment for soil moisture monitoring in precision agriculture»</span>. <em>Sensors</em> 21 (21). <a href="https://doi.org/10.3390/s21217243">https://doi.org/10.3390/s21217243</a>.
+</div>
+<div id="ref-miao2026synergistic" class="csl-entry" role="listitem">
+Miao, F., Y. Bai, y S. Li. 2026. <span>«Synergistic Dynamic Optimization of Dry-Wet Edges in NDVI LST/EVI-LST Feature Spaces and Surface Soil Moisture Monitoring Based on TVDI Crop Growth Periods in the Hetao Irrigation District»</span>. <em>Agriculture</em> 16 (5): 590. <a href="https://doi.org/10.3390/agriculture16050590">https://doi.org/10.3390/agriculture16050590</a>.
+</div>
+<div id="ref-najem2025bare" class="csl-entry" role="listitem">
+Najem, S., N. Baghdadi, H. Bazzi, M. Zribi, D. K. Pandey, y M. Sekhar. 2025. <span>«Bare surface soil moisture and surface roughness estimation using multi-band multi polarization NISAR-like SAR data»</span>. <em>Frontiers in Remote Sensing</em> 6. <a href="https://doi.org/10.3389/frsen.2025.1613748">https://doi.org/10.3389/frsen.2025.1613748</a>.
+</div>
+<div id="ref-ottinger2020spaceborne" class="csl-entry" role="listitem">
+Ottinger, M., y C. Kuenzer. 2020. <span>«Spaceborne L-Band synthetic Aperture Radar Data for geoscientific analyses in coastal land applications: A review»</span>. <em>Remote Sensing</em> 12 (14). <a href="https://doi.org/10.3390/rs12142228">https://doi.org/10.3390/rs12142228</a>.
+</div>
+<div id="ref-p2025advancements" class="csl-entry" role="listitem">
+P, H., S. Gautam, S. K. Joshi, L. G. Asirvatham, y B. L. Rakshith. 2025. <span>«Advancements in soil moisture estimation through integration of remote sensing and artificial intelligence techniques»</span>. <em>Science of the Total Environment</em> 1001. <a href="https://doi.org/10.1016/j.scitotenv.2025.180503">https://doi.org/10.1016/j.scitotenv.2025.180503</a>.
+</div>
+<div id="ref-proctor2022more" class="csl-entry" role="listitem">
+Proctor, J., A. Rigden, D. Chan, y P. Huybers. 2022. <span>«More accurate specification of water supply shows its importance for global crop production»</span>. <em>Nature Food</em> 3 (9): 753-63. <a href="https://doi.org/10.1038/s43016-022-00592-x">https://doi.org/10.1038/s43016-022-00592-x</a>.
+</div>
+<div id="ref-rahmati2026soil" class="csl-entry" role="listitem">
+Rahmati, M., A. Balenzano, M. Bechtold, L. Brocca, A. Fluhrer, T. Jagdhuber, K. Karamvasis, et&nbsp;al. 2026. <span>«Soil moisture retrieval from Sentinel-1: Lessons learned after more than a decade in orbit»</span>. <em>Remote Sensing of Environment</em> 333. <a href="https://doi.org/10.1016/j.rse.2025.115146">https://doi.org/10.1016/j.rse.2025.115146</a>.
+</div>
+<div id="ref-ratshiedana2023determination" class="csl-entry" role="listitem">
+Ratshiedana, P. E., M. A. M. Abd Elbasit, E. Adam, J. G. Chirima, G. Liu, y E. B. Economon. 2023. <span>«Determination of Soil Electrical Conductivity and Moisture on Different Soil Layers Using Electromagnetic Techniques in Irrigated Arid Environments in South Africa»</span>. <em>Water (Switzerland)</em> 15 (10). <a href="https://doi.org/10.3390/w15101911">https://doi.org/10.3390/w15101911</a>.
+</div>
+<div id="ref-reid2017yield" class="csl-entry" role="listitem">
+Reid, J. B., y R. N. Gillespie. 2017. <span>«Yield and quality responses of carrots (Daucus carota L.) to water deficits»</span>. <em>New Zealand Journal of Crop and Horticultural Science</em> 45 (4). <a href="https://doi.org/10.1080/01140671.2017.1343739">https://doi.org/10.1080/01140671.2017.1343739</a>.
+</div>
+<div id="ref-roy2025retrieval" class="csl-entry" role="listitem">
+Roy, P. D., S. Dey, N. Bhogapurapu, y S. Chakraborty. 2025. <span>«Retrieval of Surface Soil Moisture at Field Scale Using Sentinel-1 SAR Data»</span>. <em>Sensors</em> 25 (10). <a href="https://doi.org/10.3390/s25103065">https://doi.org/10.3390/s25103065</a>.
+</div>
+<div id="ref-sadeghi2026soil" class="csl-entry" role="listitem">
+Sadeghi, S. H., M. Maerker, M. Zabihi Silabi, S. Gharemahmudli, M. Bordoni, T. N. A. Nguyen, M. Gatti, S. Poni, y C. Meisina. 2026. <span>«Soil moisture dynamics under various drought resilience measures in Mediterranean vineyards of the northern Apennines, Italy»</span>. <em>Science of the Total Environment</em> 1012. <a href="https://doi.org/10.1016/j.scitotenv.2025.181210">https://doi.org/10.1016/j.scitotenv.2025.181210</a>.
+</div>
+<div id="ref-shit2024resilient" class="csl-entry" role="listitem">
+Shit, P. K., P. P. Adhikary, B. Bera, y V. D. Rajput. 2024. <span>«Resilient and sustainable water management in agriculture»</span>. <em>Environmental Science and Pollution Research</em> 31 (41). <a href="https://doi.org/10.1007/s11356-024-34003-4">https://doi.org/10.1007/s11356-024-34003-4</a>.
+</div>
+<div id="ref-tefera2026integrating" class="csl-entry" role="listitem">
+Tefera, G. W., R. L. Ray, R. Jackson, B. Deegala, y O. Akenzua. 2026. <span>«Integrating machine learning models with ground sensors to enhance soil moisture prediction in agroecosystems of Texas»</span>. <em>Computers and Electronics in Agriculture</em> 242. <a href="https://doi.org/10.1016/j.compag.2025.111358">https://doi.org/10.1016/j.compag.2025.111358</a>.
+</div>
+<div id="ref-teixeira2025systematic" class="csl-entry" role="listitem">
+Teixeira, A. C., M. Bakon, D. Lopes, A. Cunha, y J. J. Sousa. 2025. <span>«A systematic review on soil moisture estimation using remote sensing data for agricultural applications»</span>. <em>Science of Remote Sensing</em> 12. <a href="https://doi.org/10.1016/j.srs.2025.100328">https://doi.org/10.1016/j.srs.2025.100328</a>.
+</div>
+<div id="ref-turkeltaub2022soil" class="csl-entry" role="listitem">
+Turkeltaub, T., J. Wang, Q. Cheng, X. Jia, Y. Zhu, M. A. Shao, y A. Binley. 2022. <span>«Soil moisture and electrical conductivity relationships under typical Loess Plateau land covers»</span>. <em>Vadose Zone Journal</em> 21 (1). <a href="https://doi.org/10.1002/vzj2.20174">https://doi.org/10.1002/vzj2.20174</a>.
+</div>
+<div id="ref-walker2004active" class="csl-entry" role="listitem">
+Walker, J. P., P. R. Houser, y G. R. Willgoose. 2004. <span>«Active microwave remote sensing for soil moisture measurement: A field evaluation using ERS-2»</span>. <em>Hydrological Processes</em> 18 (11). <a href="https://doi.org/10.1002/hyp.1343">https://doi.org/10.1002/hyp.1343</a>.
+</div>
+<div id="ref-wiener2003classification" class="csl-entry" role="listitem">
+Wiener, A. L., y M. 2003. <span>«Classification and Regression by randomForest»</span>. <em>R News</em> 3 (2).
+</div>
+<div id="ref-yu2024empirical" class="csl-entry" role="listitem">
+Yu, Y., B. P. Malone, y L. J. Renzullo. 2024. <span>«EMPIRICAL UPSCALING OF POINT SCALE SOIL MOISTURE MEASUREMENTS FOR SPATIAL EVALUATION OF MODEL SIMULATIONS AND SATELLITE RETRIEVALS»</span>. En <em>International Geoscience and Remote Sensing Symposium (IGARSS)</em>. <a href="https://doi.org/10.1109/IGARSS53475.2024.10642763">https://doi.org/10.1109/IGARSS53475.2024.10642763</a>.
+</div>
+</div>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiado");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiado");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

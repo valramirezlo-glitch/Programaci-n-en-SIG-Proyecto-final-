@@ -1,0 +1,282 @@
+---
+title: "Estimación de la humedad del suelo en cultivos de zanahoria (*Daucus carota* L.) mediante Random Forest e imágenes Sentinel-1 en R"
+author:
+  - name: Valentina Ramírez Loaiza
+    affiliations:
+      - name: Universidad Nacional de Colombia, Facultad de Ciencias Agrarias, sede Bogotá
+lang: es
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    toc-title: "Tabla de contenidos"
+    number-sections: true
+    theme: cosmo
+    fontsize: 12pt
+    linestretch: 1.5
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    citations-hover: true
+    crossrefs-hover: true
+  pdf:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    fontsize: 12pt
+    linestretch: 1.5
+    geometry:
+      - top=2.5cm
+      - bottom=2.5cm
+      - left=3cm
+      - right=2.5cm
+    fig-cap-location: bottom
+    tbl-cap-location: top
+execute:
+  echo: false
+  warning: false
+  message: false
+bibliography: references.bib
+link-citations: true
+---
+
+## Abstract {.unnumbered}
+
+Soil moisture is a critical variable for water management in precision agriculture, yet its systematic monitoring at the plot scale in tropical horticultural crops remains scarce. This study implemented a reproducible workflow in R and Google Earth Engine to estimate volumetric soil moisture in an experimental carrot (*Daucus carota* L.) plot located at the Universidad de Ciencias Aplicadas y Ambientales (U.D.C.A.) campus in Bogotá, Colombia (~2,600 m a.s.l.), integrating data from a network of 40 in situ sensor nodes obtained from Orjuela-Matta et al. (2025) with Sentinel-1 GRD backscatter values in VV and VH polarizations, extracted for three measurement periods between November 2022 and January 2023. The in situ data underwent a cleaning protocol that included outlier detection using Grubbs' test, agronomic range verification, and multicollinearity analysis by VIF, leading to the exclusion of N, P, and K variables (VIF > 30) from the final model. A Random Forest regression model was trained with six predictors (T, pH, EC, VV_dB, VH_dB, VV−VH ratio) and compared against a baseline model without SAR variables, with both evaluated using R², RMSE, MAE, and Leave-One-Out cross-validation by period. Soil electrical conductivity was the most important predictor (%IncMSE = 18.24), followed by pH, the VV−VH ratio, and soil temperature. The incorporation of Sentinel-1 did not improve model performance (R² with SAR = 0.39 vs. without SAR = 0.41), a result primarily attributed to spatial scale mismatch between the plot-averaged backscatter and the point-scale node measurements, which prevented the SAR signal from capturing intra-plot spatial variability. LOO validation revealed a lack of temporal generalization (mean R² = −0.171), a consequence of the limited number of sampling periods. These results indicate that SAR data integration at small plot scales requires pixel-level extraction strategies and longer time series for Sentinel-1 to provide meaningful predictive value in high-altitude tropical horticultural systems.
+
+**Keywords:** soil moisture, Random Forest, Sentinel-1, remote sensing, scale mismatch, precision agriculture, carrot, Bogotá.
+
+---
+
+## Resumen {.unnumbered}
+
+La humedad del suelo es una variable crítica para la gestión hídrica en agricultura de precisión, pero su monitoreo sistemático a escala de parcela en cultivos hortícolas tropicales sigue siendo escaso. Este estudio implementó un flujo de trabajo reproducible en R y Google Earth Engine para estimar la humedad volumétrica del suelo en una parcela experimental de zanahoria (*Daucus carota* L.) ubicada en el campus de la Universidad de Ciencias Aplicadas y Ambientales (U.D.C.A.), Bogotá, Colombia (~2.600 m s. n. m.), integrando datos de una red de 40 nodos sensores in situ obtenidos de Orjuela-Matta et al. (2025) con valores de retrodispersión (backscatter) del sensor Sentinel-1 GRD en polarizaciones VV y VH, extraídos para tres períodos de medición entre noviembre de 2022 y enero de 2023. Los datos in situ fueron sometidos a un protocolo de limpieza que incluyó detección de outliers mediante el test de Grubbs, verificación de rangos agronómicos y análisis de multicolinealidad por VIF, lo que condujo a la exclusión de las variables N, P y K (VIF > 30) del modelo final. Se entrenó un modelo de regresión Random Forest con seis variables predictoras (T, pH, CE, VV_dB, VH_dB, ratio_VV_VH) y se comparó con un modelo de referencia sin variables SAR, evaluando ambos mediante R², RMSE, MAE y validación cruzada Leave-One-Out por período. La conductividad eléctrica del suelo resultó ser el predictor más importante (%IncMSE = 18,24), seguida por pH, el ratio VV−VH y la temperatura del suelo. La incorporación de Sentinel-1 no mejoró el desempeño del modelo (R² con SAR = 0,39 vs. sin SAR = 0,41), resultado atribuido principalmente al desajuste de escala espacial entre el backscatter promediado sobre toda la parcela y las mediciones puntuales de los nodos, que impidió capturar variabilidad espacial intra-parcela con la señal SAR. La validación LOO reveló ausencia de generalización temporal (R² promedio = −0,171), consecuencia del reducido número de períodos de muestreo. Los resultados evidencian que la integración de datos SAR a escala de parcela pequeña requiere estrategias de extracción por píxel individual y series temporales más extensas para que Sentinel-1 aporte valor predictivo real en sistemas hortícolas de alta montaña.
+
+**Palabras clave:** humedad del suelo, Random Forest, Sentinel-1, percepción remota, desajuste de escala, agricultura de precisión, zanahoria, Bogotá.
+
+---
+
+## Introducción
+
+El agua es un recurso esencial para la sostenibilidad de las actividades productivas, el bienestar humano y el óptimo funcionamiento de los ecosistemas terrestres y acuáticos [@chartzoulakis2015sustainable; @shit2024resilient]. Particularmente, la humedad de suelo (HS) es una variable clave en los ciclos hidrológicos y agrícolas [@sadeghi2026soil], ya que determina la disponibilidad de agua para las plantas, regula los flujos de energía entre la superficie y la atmósfera e influye en la productividad de los cultivos [@teixeira2025systematic]. En escenarios de cambio climático, el monitoreo continuo y preciso de la HS es relevante, suministrar a los cultivos el requerimiento hídricos de acuerdo con su requerimiento y teniendo en cuenta la variabilidad espacial del suelo y sus propiedades físicas, químicas y biológicas. Por su parte, modelos empíricos ha demostrado que las variables de humedad del suelo explican entre un 30% y un 120% más de la variación en rendimientos agrícolas, en comparación con modelos que utilizan la precipitación como indicador indirecto del suministro de agua [@proctor2022more]. Lo anterior evidencia que la HS es un insumo crítico para la toma de decisiones en agricultura de precisión, gestión del riego y planificación ante la variabilidad climática.
+
+En Colombia, donde la producción agrícola se desarrolla bajo condiciones de alta variabilidad espacial y temporal del clima, la necesidad de sistemas de monitoreo hídrico del suelo es aún más urgente. Sin embargo, tradicionalmente, el riego se ha gestionado mediante cronogramas fijos u observaciones empíricas que ignoran la variabilidad espaciotemporal del suelo y la dinámica del cambio climático [@najem2025bare]. Si bien las mediciones in situ ofrecen una alta precisión puntual, su falta de representatividad espacial, sumada a los altos costos, tiempos de ejecución y continuidad temporal, dificulta su escalabilidad [@bauermarschallinger2019toward; @lloret2021wireless; @najem2025bare]. Estas desventajas, ha impulsado el desarrollo de enfoques alternativos que combinan sensores de campo con datos de percepción remota y técnicas de aprendizaje automático [@rahmati2026soil].
+
+La medición directa de la HS mediante sensores puntuales como sondas o TDR (Time Domain Reflectometry) ofrece alta precisión a escala de nodo, pero su representatividad espacial es limitada cuando se trata de caracterizar la variabilidad hídrica a nivel de parcela [@lloret2021wireless; @teixeira2025systematic].
+
+Por lo anterior, la percepción remota ha sido implementada ya que a través de sus métodos y herramientas permite evaluar sin contacto y a gran escala la humedad del suelo superficial al determinar la reflectancia y la emisividad de la superficie [@p2025advancements; @teixeira2025systematic]. Entre estos, los sensores ópticos e infrarrojos térmicos permiten estiman indirectamente la humedad a través de índices de vegetación o la temperatura de la superficie terrestre [@miao2026synergistic]. No obstante, su efectividad está limitada por la cobertura de nubes y una profundidad de detección superficial de entre 0 y 2 cm [@p2025advancements; @teixeira2025systematic]. Por otra parte, los productos satelitales de humedad como SMAP (Soil Moisture Active Passive) y Soil Moisture and Ocean Salinity (SMOS) ofrecen productos globales de humedad, pero su resolución espacial baja (25-50 km) restringe su aplicación en escalas locales o de parcela [@p2025advancements]. En contraste, los sistemas de radar de apertura sintética (SAR) representan una alternativa robusta para la estimación de la humedad del suelo. Estos sensores activos transmiten pulsos de microondas hacia la superficie y evalúan los coeficientes de retrodispersión [@ottinger2020spaceborne], penetrando el suelo hasta 5 cm de profundidad, superando el efecto de las nubes, por lo que son adecuados para el monitoreo de la humedad del suelo a gran escala [@ottinger2020spaceborne; @walker2004active].
+
+En cultivos hortícolas como la zanahoria (*Daucus carota* L.), el manejo adecuado de la HS es indispensable dado que las raíces de la planta son altamente sensibles tanto al déficit hídrico como al encharcamiento, condiciones que afectan directamente la calidad y el rendimiento del cultivo [@reid2017yield]. No obstante, el monitoreo sistemático de la HS en parcelas hortícolas en Colombia es escaso, y los esquemas de riego continúan basándose principalmente en criterios empíricos o calendarios preestablecidos, sin un soporte numérico [@jaramillo2013buenas].
+
+La estimación de la HS mediante percepción remota ha evolucionado en la última década. El sensor Sentinel-1, con su capacidad de observación mediante SAR en banda C, se ha consolidado como una de las fuentes de datos más utilizadas para la recuperación de HS a alta resolución espacial (10 m). Rahmati et al. (2026) realizaron una revisión de aplicaciones de Sentinel-1 para este propósito, identificando avances en la modelación física y semi-empírica del retrodispersado SAR, así como en el uso de técnicas de inteligencia artificial, aunque señalaron que los efectos de la vegetación sobre el backscatter y los conflictos de asimilación de datos siguen siendo desafíos por resolver.
+
+En el ámbito del aprendizaje automático aplicado a la estimación de HS, Lakra et al. [-@lakra2024soil] evaluaron diferentes algoritmos de Machine Learning (ML) dentro de los que están Random Forest (RF), Support Vector Regression (SVR) y redes neuronales, con el propósito de recuperar la HS a partir del backscatter Sentinel-1 sobre cultivos de trigo en India, encontrando que RF presentó el mejor desempeño general. En una revisión hecha por Lamichhane et al. [-@lamichhane2025soil] reportaron que RF fue el algoritmo más frecuentemente utilizado y exitoso en 40 de 67 estudios de estimación de HS con datos de percepción remota, destacando su capacidad para capturar relaciones no lineales entre el backscatter SAR y variables auxiliares como temperatura, pH y conductividad eléctrica del suelo.
+
+Por su parte, la integración de datos multi-fuente como sensores in situ, SAR y variables ambientales auxiliares, ha demostrado mejoras consistentes en la precisión de los modelos respecto al uso de fuentes únicas [@lamichhane2025soil]. Por ejemplo estudios realizados por Lamichhane et al. [-@lamichhane2025soil] y Tefera et al. [-@tefera2026integrating] han señalado que sensores de campo que miden simultáneamente humedad, temperatura y conductividad eléctrica del suelo, combinados con modelos de ML, pueden mejorar considerablemente la predicción de la HS. Sin embargo, estas implementaciones se han desarrollado en grandes extensiones agrícolas, con densidades de muestreo y condiciones ambientales diferentes a las de parcelas hortícolas ubicadas en Bogotá.
+
+A pesar del creciente número de estudios que integran SAR y ML para la estimación de HS, persisten vacíos importantes. En primer lugar, la mayoría de los trabajos se enfocan en cultivos extensivos (cereales) en contextos templados o semiáridos, con escasa atención a cultivos hortícolas en entornos tropicales de alta montaña como el altiplano de Bogotá. En segundo lugar, el desajuste de escala entre el píxel Sentinel-1 (10 m) y las mediciones in situ de parcelas pequeñas representa una limitación estructural que puede enmascarar la señal SAR y reducir su aporte predictivo cuando los valores de backscatter son constantes entre períodos de medición [@rahmati2026soil; @roy2025retrieval].
+
+La revisión de Lamichhane et al. [-@lamichhane2025soil] identificó desafíos como la interferencia de la vegetación, la rugosidad superficial y la escasez de datos de calibración in situ, así como la necesidad de enfoques que combinen múltiples fuentes de datos. Estos desafíos son relevantes en el contexto de parcelas hortícolas con cobertura vegetal variable, donde la retrodispersión SAR en banda C puede estar perturbada por la cubierta vegetal en lugar de reflejar principalmente las condiciones hídricas del suelo.
+
+El presente trabajo propone un flujo de trabajo reproducible en R y Google Earth Engine (GEE) para la estimación de la HS volumétrica a escala de parcela, combinando datos de una red de 40 nodos sensores in situ (Temperatura, pH, Conductividad Eléctrica, Nitrógeno, Fósforo, Potasio) con valores de backscatter Sentinel-1 GRD (polarizaciones VV y VH) extraídos temporalmente para tres períodos de medición en una parcela de zanahoria en Bogotá (noviembre 2022 – enero 2023). Se entrenó y evaluó un modelo Random Forest con y sin variables SAR, comparando su desempeño mediante métricas estadísticas (R², RMSE, MAE) y validación cruzada Leave-One-Out (LOO) por período. Este enfoque permite cuantificar el aporte de Sentinel-1 al modelo y explorar las limitaciones de la integración SAR–in situ a escala de parcela en condiciones tropicales.
+
+## Objetivos
+
+### Objetivo general
+
+Estimar la humedad del suelo en una parcela de zanahoria en Bogotá integrando datos in situ y backscatter Sentinel-1 en un modelo Random Forest implementado en R y Google Earth Engine (GEE).
+
+### Objetivos específicos
+
+- Preprocesar datos in situ e imágenes Sentinel-1 GRD como insumos del modelo de estimación.
+- Identificar las variables predictoras más relevantes para la humedad del suelo mediante análisis de correlación, VIF e importancia de variables.
+- Evaluar la precisión del modelo mediante R², RMSE y validación cruzada LOO por período.
+
+## Materiales y métodos
+
+### Área de estudio
+
+El estudio se desarrolló en una parcela experimental del campus principal de la Universidad de Ciencias Aplicadas y Ambientales (U.D.C.A.), Bogotá D.C., Colombia (aproximadamente 4°47'N, 74°03'O; ~2.600 m s. n. m.) (@fig-area). La parcela, destinada al cultivo de zanahoria (*Daucus carota* L.), se caracteriza por un clima frío de alta montaña, característico del altiplano cundiboyacense, con temperaturas medias del suelo que en el período de estudio oscilaron entre 13,5 °C y 27,8 °C y humedades volumétricas entre 22,1 % y 36,8 %. El área fue seleccionada como sitio experimental por Orjuela-Matta et al. (2025) para el desarrollo de una metodología geoespacial integrada con dron para la producción de zanahoria, estudio del cual se derivaron los datos in situ utilizados en el presente trabajo.
+
+![Mapa de la parcela experimental de Zanahoria (*Daucus carota* L.) en la sabana de Bogotá. **Fuente:** elaboración propia en el software QGIS.](media/image1.png){#fig-area width="90%"}
+
+### Fuente de datos in situ
+
+Los datos de campo empleados en este estudio fueron obtenidos de Orjuela-Matta et al. (2025), quienes implementaron una red de 40 nodos distribuidos espacialmente sobre la parcela experimental de zanahoria durante el 29 de noviembre de 2022, 20 de enero de 2023 y 31 de enero de 2023. La distribución estuvo dada a partir de una grilla de muestreo con un espaciamiento aproximado de 2,5 m × 2,5 m, cubriendo una superficie total de 220 m². En cada medición los autores caracterizaron las propiedades fisicoquímicas del suelo a través de un sensor multivariable (Terminal 4001-BXSZD, versión 1.0). Para este estudio, no se realizó recolección de datos de campo de manera independiente; se utilizó el conjunto de datos publicado por los autores mencionados.
+
+Las mediciones se realizaron en tres fechas acordes con distintas etapas del ciclo fenológico del cultivo: 29 de noviembre de 2022 (P1_Nov22), 20 de enero de 2023 (P2_Ene20) y 31 de enero de 2023 (P3_Ene31), para un total de 120 registros (40 nodos × 3 períodos). En cada nodo se registraron las siguientes variables edáficas: Humedad Volumétrica del suelo (H, %), Temperatura del suelo (T, °C), Potencial de Hidrógeno (pH), Conductividad Eléctrica (CE, µS/cm), Nitrógeno disponible (N, mg/kg), Fósforo disponible (P, mg/kg) y Potasio disponible (K, mg/kg). Las coordenadas espaciales de cada nodo fueron registradas en el sistema de referencia UTM Zona 18N (EPSG:32618) y posteriormente reproyectadas a WGS84 (EPSG:4326) para su integración con los datos satelitales. De acuerdo con la @tbl-estadisticas, se presentan las estadísticas descriptivas de la H por período de medición.
+
+| **Período** | **n** | **Mín. (%)** | **Media (%)** | **Máx. (%)** | **DE (%)** |
+|:------------|:-----:|:------------:|:-------------:|:------------:|:----------:|
+| P1_Nov22 (2022-11-29) | 40 | 27,5 | 32,20 | 36,3 | 2,14 |
+| P2_Ene20 (2023-01-20) | 40 | 24,7 | 30,90 | 34,8 | 2,33 |
+| P3_Ene31 (2023-01-31) | 40 | 22,1 | 29,20 | 36,8 | 3,39 |
+
+: Estadísticas descriptivas de la humedad volumétrica del suelo (H) por período de medición. *Nota. DE = desviación estándar. Fuente: elaboración propia a partir de Orjuela-Matta et al. (2025).* {#tbl-estadisticas}
+
+### Adquisición y procesamiento de imágenes Sentinel-1
+
+Las imágenes SAR fueron obtenidas del producto Sentinel-1 Ground Range Detected (GRD) del programa Copernicus (Agencia Espacial Europea), disponible en Google Earth Engine (GEE) bajo la colección COPERNICUS/S1_GRD [@rahmati2026soil]. Se seleccionaron imágenes en modo Interferometric Wide Swath (IW), órbita descendente, con polarizaciones duales VV y VH, a una resolución espacial de 10 m. Los valores de retrodispersión (backscatter) en esta colección están expresados directamente en decibelios (dB), por lo que no fue necesaria una conversión adicional. El acceso y procesamiento de las imágenes se realizó desde R mediante el paquete rgee (v1.1.8), que provee una interfaz entre R y la API de Python de GEE [@aybar2020rgee].
+
+Para cada período de medición in situ se definió una ventana temporal de aproximadamente 6 días centrada en la fecha de campo, dentro de la cual se seleccionó la imagen más cercana temporalmente al muestreo. Los valores de backscatter VV y VH se extrajeron mediante reducción espacial (media) sobre un buffer circular de 200 m alrededor del centroide de la parcela, utilizando la función `reduceRegion()` de GEE con escala de 10 m. Adicionalmente, se calculó el ratio VV−VH (dB) como variable derivada, con el propósito de capturar diferencias en la respuesta dieléctrica del suelo entre polarizaciones [@roy2025retrieval]. La @tbl-sar resume las imágenes seleccionadas y los valores extraídos por período.
+
+| **Período campo** | **Fecha imagen** | **VV (dB)** | **VH (dB)** | **Ratio VV−VH (dB)** |
+|:------------------|:----------------:|:-----------:|:-----------:|:--------------------:|
+| P1_Nov22 (2022-11-29) | 2022-12-03 | −5,53 | −15,97 | 10,43 |
+| P2_Ene20 (2023-01-20) | 2023-01-20 | −5,91 | −16,05 | 10,14 |
+| P3_Ene31 (2023-01-31) | 2023-02-01 | −6,10 | −15,99 | 9,88 |
+
+: Imágenes Sentinel-1 seleccionadas y valores de backscatter extraídos por período. {#tbl-sar}
+
+### Preprocesamiento y limpieza de datos
+
+La limpieza de los datos in situ se realizó en R (v4.4) siguiendo un protocolo de cuatro pasos. En primer lugar, se verificó la ausencia de valores faltantes (NA) en todas las variables, confirmándose que el conjunto de datos estaba completo. En segundo lugar, se revisó que los valores de cada variable se encontraran dentro de rangos agronómicamente razonables (H: 0–100 %; T: 5–40 °C; pH: 4–9; CE: 0–300 µS/cm; N, P: 0–20 mg/kg; K: 0–30 mg/kg), sin encontrarse valores fuera de rango. En tercer lugar, se aplicó el test de Grubbs (α = 0,05) para la detección de valores atípicos univariados en las variables H, T, CE y pH, por período [@grubbs1969procedures]. Se identificaron dos outliers: uno en CE durante P3_Ene31 (p = 0,039) y otro en pH durante P1_Nov22 (p = 0,020), ambos tratados mediante sustitución por la mediana del período correspondiente. Finalmente, se verificó la ausencia de duplicados espaciales (mismas coordenadas X, Y dentro del mismo período).
+
+### Normalización de variables
+
+Previo al modelado, las seis variables predictoras (T, pH, CE, N, P, K) fueron normalizadas para eliminar el efecto de escala. La elección del método de normalización se basó en el test de Shapiro-Wilk (α = 0,05): las variables con distribución normal se estandarizaron mediante z-score [(x − μ)/σ]; las variables sin distribución normal se escalaron mediante Min-Max al rango [0, 1] [(x − x~mín~)/(x~máx~ − x~mín~)]. Todas las variables predictoras resultaron no normales (p < 0,0002 en todos los casos), por lo que se aplicó Min-Max a la totalidad de las variables. La variable objetivo H no fue normalizada para el entrenamiento del modelo, manteniéndose en su escala original (%) para facilitar la interpretación de las métricas de error.
+
+### Análisis exploratorio de datos
+
+El análisis exploratorio (EDA) se estructuró en cuatro bloques. El primer bloque consistió en la caracterización distribucional de todas las variables mediante histogramas por período y diagramas de caja y bigotes de H. El segundo bloque evaluó las correlaciones bivariadas entre H y cada variable predictora mediante el coeficiente de correlación de Pearson (r), clasificando la asociación como fuerte (r ≥ 0,7), moderada (0,4 ≤ r < 0,7), débil (0,2 ≤ r < 0,4) o muy débil (r < 0,2), con un nivel de significancia de α = 0,05. El tercer bloque analizó la multicolinealidad entre predictoras mediante el Factor de Inflación de la Varianza (VIF), ajustando un modelo lineal auxiliar (H ~ T + pH + CE + N + P + K) con el paquete `car` de R. Valores de VIF > 10 se consideraron indicativos de multicolinealidad grave. El cuarto bloque comprendió la exploración espacial de H mediante mapas de puntos georreferenciados por período y la evolución temporal del promedio de H con su banda de ±1 desviación estándar.
+
+### Modelo Random Forest
+
+Se entrenó un modelo de regresión Random Forest (RF) utilizando el paquete `randomForest` (v4.7) de R [@wiener2003classification]. El RF es un método de ensamble basado en la construcción de múltiples árboles de decisión a partir de muestras bootstrap del conjunto de entrenamiento, combinando sus predicciones mediante promediado para reducir la varianza y mejorar la generalización [@breiman2001random]. Con base en los resultados del EDA, se excluyeron las variables N, P y K por presentar multicolinealidad grave (VIF > 30), resultando en seis variables predictoras finales: T, pH, CE, VV_dB, VH_dB y ratio_VV_VH. La variable respuesta fue H (%).
+
+El conjunto de datos (n = 120) se dividió en entrenamiento (80 %, n = 97) y prueba (20 %, n = 23) mediante partición estratificada con la función `createDataPartition()` del paquete `caret`, fijando una semilla aleatoria (`set.seed(42)`) para garantizar la reproducibilidad. Los hiperparámetros del modelo fueron: número de árboles (ntree = 500) y número de variables consideradas en cada nodo de división (mtry = 2, equivalente a floor(p/3) para regresión con p = 6 predictoras). Se entrenó adicionalmente un modelo de referencia sin variables SAR (predictoras: T, pH, CE; mtry = 1) para cuantificar el aporte marginal de Sentinel-1.
+
+El desempeño de ambos modelos se evaluó en el conjunto de prueba mediante tres métricas: coeficiente de determinación (R²), raíz del error cuadrático medio (RMSE, %) y error absoluto medio (MAE, %). Para evaluar la capacidad de generalización temporal del modelo, se aplicó adicionalmente una validación cruzada Leave-One-Out (LOO) por período fenológico, estrategia recomendada cuando el número de grupos temporales es reducido [@lakra2024soil]: en cada iteración se entrenó el modelo con los dos períodos restantes y se evaluó sobre el período excluido. La importancia de las variables se cuantificó mediante el criterio %IncMSE (porcentaje de incremento en el error cuadrático medio al permutar aleatoriamente cada variable), métrica estándar en modelos RF de regresión [@breiman2001random]. Todo el flujo de trabajo fue implementado en R (v4.4), con acceso a GEE a través del paquete rgee (v1.1.8; @aybar2020rgee). La (@fig-esquema) resume el flujo metodológico completo. 
+
+![Flujo metodológico desarrollado en el estudio. **Fuente:** elaboración propia.](media/image2.png){#fig-esquema width="90%"}
+
+## Resultados
+
+### Preprocesamiento y estadísticas descriptivas
+
+El conjunto de datos integrado constó de 120 registros completos (40 nodos × 3 períodos), sin valores faltantes en ninguna variable. La verificación de rangos confirmó que todos los valores se encontraban dentro de los límites agronómicamente esperados. El test de Grubbs identificó dos valores atípicos: uno en conductividad eléctrica (CE) durante P3_Ene31 (Nodo 15, p = 0,039) y otro en pH durante P1_Nov22 (Nodo 1 y Nodo 3, p = 0,020), ambos reemplazados por la mediana del período correspondiente (CE = 11 µS/cm y CE = 58,5–58,75 µS/cm, respectivamente).
+
+La humedad volumétrica del suelo (H) presentó una tendencia decreciente a lo largo del período de estudio, pasando de una media de 32,2 % (DE = 2,14 %) en noviembre de 2022 a 29,2 % (DE = 3,39 %) a finales de enero de 2023, lo que representa una reducción de aproximadamente 3 puntos porcentuales en dos meses. La mayor variabilidad espacial se registró en P3_Ene31, con valores que oscilaron entre 22,1 % y 36,8 % (@fig-boxplot). Este patrón es consistente con la transición de la temporada lluviosa a la temporada seca en el altiplano bogotano.
+
+![Distribución de la humedad volumétrica del suelo por período de medición. Las cajas representan el rango intercuartílico; la línea central, la mediana; y los puntos, las observaciones individuales.](media/image3.png){#fig-boxplot width="80%"}
+
+### Normalización de variables
+
+El test de Shapiro-Wilk rechazó la hipótesis de normalidad para todas las variables predictoras (p < 0,0002 en todos los casos), por lo que se aplicó el método Min-Max a la totalidad de ellas, escalándolas al rango [0, 1]. Tras la normalización, todas las variables presentaron mínimos de 0 y máximos de 1, con medias entre 0,29 y 0,39 (@fig-normalizacion). La variable objetivo H fue conservada en su escala original (%) para el entrenamiento del modelo.
+
+![Distribuciones de las variables predictoras antes (naranja) y después (azul) de la normalización Min-Max. La forma de las distribuciones se conserva; únicamente cambia la escala.](media/image4.png){#fig-normalizacion width="100%"}
+
+### Análisis exploratorio de datos
+
+Las correlaciones de Pearson entre H y las variables predictoras fueron todas estadísticamente significativas (p < 0,05), aunque de magnitud moderada a débil. La conductividad eléctrica (CE) presentó la correlación más fuerte con H (r = 0,41, p < 0,001), clasificada como moderada, mientras que el pH mostró una correlación negativa débil (r = −0,24, p = 0,009). Las variables N, P y K presentaron correlaciones débiles con H (r entre 0,35 y 0,37), pero con multicolinealidad grave entre sí (VIF > 30), como se detalla en la @tbl-correlaciones.
+
+| **Variable** | **r de Pearson** | **p-valor** | **Fuerza** | **Significativa** | **Decisión** |
+|:------------:|:----------------:|:-----------:|:----------:|:-----------------:|:------------:|
+| T | −0,386 | < 0,001 | Débil | Sí | REVISAR |
+| pH | −0,237 | 0,009 | Débil | Sí | REVISAR |
+| CE | 0,408 | < 0,001 | Moderada | Sí | MANTENER |
+| N | 0,348 | < 0,001 | Débil | Sí | REVISAR |
+| P | 0,373 | < 0,001 | Débil | Sí | REVISAR |
+| K | 0,364 | < 0,001 | Débil | Sí | REVISAR |
+
+: Correlaciones de Pearson entre la humedad del suelo (H) y las variables predictoras. *Nota. Fuerza clasificada según |r|: moderada ≥ 0,4; débil 0,2–0,4.* {#tbl-correlaciones}
+
+El análisis de multicolinealidad reveló valores de VIF graves para N (33,2), P (64,7) y K (103,9), indicando una colinealidad casi perfecta entre estas tres variables, lo que es coherente con sus correlaciones entre sí superiores a r = 0,95 (@fig-matriz). En consecuencia, N, P y K fueron excluidas del modelo Random Forest. Las variables T (VIF = 2,6), pH (VIF = 1,6) y CE (VIF = 18,9) presentaron valores aceptables o moderados y fueron retenidas.
+
+![Matriz de correlación de Pearson entre todas las variables del estudio. Los colores azules indican correlaciones positivas y los rojos, negativas. Nótese la alta colinealidad entre CE, N, P y K (r > 0,95).](media/image5.png){#fig-matriz width="80%"}
+
+El análisis espacial de H mostró una distribución heterogénea dentro de la parcela en los tres períodos, sin un patrón espacial claramente estructurado (@fig-espacial). La evolución temporal confirmó la tendencia descendente de la humedad media, con un incremento de la variabilidad espacial hacia el tercer período (@fig-temporal).
+
+![Distribución espacial de la humedad volumétrica del suelo (H) por período. El tamaño y color de cada punto representa el valor de H en cada nodo sensor.](media/image6.png){#fig-espacial width="100%"}
+
+![Evolución temporal de la humedad media (±1 DE) a lo largo de los tres períodos de medición.](media/image7.png){#fig-temporal width="80%"}
+
+### Backscatter Sentinel-1 extraído
+
+Con la corrección del sistema de referencia (EPSG:32618), el centroide de la parcela quedó ubicado en las coordenadas −74,045°O, 4,799°N, correspondientes al campus norte de la U.D.C.A. en Bogotá. Para cada período se identificó y seleccionó la imagen Sentinel-1 más cercana temporalmente. Los tres períodos disponen de imágenes distintas, con valores de backscatter que muestran una variación temporal coherente: VV osciló entre −5,53 dB (P1) y −6,10 dB (P3), mientras que VH se mantuvo relativamente estable entre −15,97 y −16,05 dB. El ratio VV−VH disminuyó progresivamente de 10,43 dB en noviembre a 9,88 dB en febrero, lo que podría reflejar cambios en las condiciones de superficie asociados a la reducción de humedad observada en los datos in situ (@tbl-sar).
+
+### Desempeño del modelo Random Forest
+
+El modelo RF con variables SAR (T + pH + CE + VV_dB + VH_dB + ratio_VV_VH) explicó el 38,98 % de la varianza de H en el conjunto de prueba (R² = 0,3898), con un RMSE de 2,28 % y un MAE de 1,88 %. El modelo sin variables SAR (T + pH + CE) alcanzó un R² ligeramente superior (0,4109) y un RMSE de 2,24 %, siendo marginalmente más preciso. La diferencia entre ambos modelos fue mínima (ΔR² = −0,021; ΔRMSE = +0,04 %), lo que indica que la incorporación de Sentinel-1 no aportó información predictiva adicional relevante en este contexto (@tbl-metricas).
+
+| **Modelo** | **R²** | **RMSE (%)** | **MAE (%)** |
+|:-----------|:------:|:------------:|:-----------:|
+| Con SAR (T + pH + CE + VV + VH + ratio) | 0,3898 | 2,2837 | 1,8830 |
+| Sin SAR (T + pH + CE) | 0,4109 | 2,2438 | 1,8540 |
+
+: Métricas de desempeño de los modelos Random Forest en el conjunto de prueba (n = 23). *Nota. Partición estratificada 80/20; set.seed(42). ntree = 500; mtry = 2 (con SAR) y mtry = 1 (sin SAR).* {#tbl-metricas}
+
+El gráfico de valores reales vs. predichos (@fig-predicho) evidenció que el modelo tiende a sobreestimar H en los nodos con valores bajos (P3_Ene31, H < 28 %) y a subestimar en los nodos con valores altos (P1_Nov22, H > 33 %), con una compresión característica de las predicciones hacia la media.
+
+![Valores reales vs. predichos de H para los modelos con y sin variables SAR. La línea discontinua representa la predicción perfecta (pendiente = 1). Los colores indican el período de medición.](media/image8.png){#fig-predicho width="100%"}
+
+### Importancia de variables
+
+La variable más importante para la predicción de H fue CE (%IncMSE = 18,24), seguida por pH (8,93) y el ratio VV−VH (8,47). Notablemente, el ratio VV−VH superó en importancia a T (7,98), VV_dB (7,29) y VH_dB (3,77), sugiriendo que la relación entre polarizaciones captura información complementaria a las variables in situ (@fig-importancia, @tbl-importancia).
+
+| **Variable** | **%IncMSE** | **IncNodePurity** | **Tipo** |
+|:------------:|:-----------:|:-----------------:|:--------:|
+| CE | 18,24 | 242,11 | In situ |
+| pH | 8,93 | 164,12 | In situ |
+| ratio_VV_VH | 8,47 | 23,59 | SAR |
+| T | 7,98 | 119,54 | In situ |
+| VV_dB | 7,29 | 23,78 | SAR |
+| VH_dB | 3,77 | 8,59 | SAR |
+
+: Importancia de variables del modelo Random Forest con SAR (%IncMSE e IncNodePurity). *Nota. Ordenado de mayor a menor %IncMSE. SAR = variable derivada de Sentinel-1.* {#tbl-importancia}
+
+![Importancia de variables del modelo RF medida como %IncMSE. Todos los valores son positivos, indicando que todas las variables contribuyen a la predicción.](media/image9.png){#fig-importancia width="80%"}
+
+### Análisis de residuales y convergencia
+
+El análisis de residuales del modelo con SAR mostró una distribución asimétrica por período: los residuales de P3_Ene31 fueron predominantemente negativos (subestimación), mientras que los de P1_Nov22 fueron predominantemente positivos (sobreestimación) (@fig-residuales). 
+
+![Residuales del modelo RF con SAR en función de H predicha. La línea discontinua representa el residual cero. El patrón por período indica sesgo sistemático entre fechas de medición.](media/image10.png){#fig-residuales width="80%"}
+
+La curva de convergencia del MSE mostró una estabilización a partir de aproximadamente 150 árboles, confirmando que ntree = 500 es suficiente para garantizar la estabilidad del modelo (@fig-convergencia). El MSE de entrenamiento se estabilizó en torno a 6,29, coherente con el R² de entrenamiento del 25,4 %.
+
+![Convergencia del error cuadrático medio (MSE) en función del número de árboles del modelo RF. La curva se estabiliza aproximadamente a partir de los 150 árboles.](media/image11.png){#fig-convergencia width="80%"}
+
+### Validación cruzada LOO por período
+
+La validación LOO por período reveló que el modelo carece de capacidad de generalización temporal: los R² en todos los períodos fueron negativos (P1_Nov22: −0,057; P2_Ene20: −0,277; P3_Ene31: −0,181), con un promedio de −0,171 (@tbl-loo).
+
+| **Período excluido** | **R²** | **RMSE (%)** |
+|:---------------------|:------:|:------------:|
+| P1_Nov22 (2022-11-29) | −0,057 | 2,170 |
+| P2_Ene20 (2023-01-20) | −0,277 | 2,596 |
+| P3_Ene31 (2023-01-31) | −0,181 | 3,640 |
+| **Promedio** | **−0,171** | **2,802** |
+
+: Resultados de la validación cruzada Leave-One-Out (LOO) por período fenológico. *Nota. En cada iteración, el modelo se entrena con los dos períodos restantes y se evalúa sobre el período excluido.* {#tbl-loo}
+
+## Discusión
+
+La tendencia descendente de la humedad volumétrica media entre noviembre de 2022 (32,2 %) y finales de enero de 2023 (29,2 %) es coherente con el régimen climático del altiplano bogotano, donde el período diciembre–febrero corresponde a una temporada seca relativa con mayor radiación solar y menor precipitación. El incremento de la variabilidad espacial en P3_Ene31 (DE = 3,39 %) respecto a P1_Nov22 (DE = 2,14 %) sugiere que hacia el final del estudio la distribución de la humedad dentro de la parcela se volvió más heterogénea, comportamiento consistente con lo reportado en cultivos hortícolas bajo déficit hídrico creciente [@lloret2021wireless].
+
+La conductividad eléctrica (CE) fue la variable predictora más importante del modelo (%IncMSE = 18,24), resultado que es físicamente consistente: la CE del suelo depende directamente del contenido de agua en los poros, ya que el agua actúa como medio conductor de iones disueltos [@turkeltaub2022soil; @ratshiedana2023determination]. Su correlación de Pearson con H fue la más alta del conjunto (r = 0,41), lo que confirma su utilidad como proxy del estado hídrico del suelo. La exclusión de N, P y K por multicolinealidad grave (VIF > 30) fue una decisión metodológicamente necesaria: su covariación casi perfecta (r > 0,95) indica que los tres nutrientes responden a un único factor subyacente común, probablemente el régimen uniforme de fertilización, e incluirlos habría incrementado la varianza de los estimadores sin aportar información adicional [@breiman2001random; @lamichhane2025soil].
+
+El hallazgo central de este estudio es que la incorporación de variables SAR (VV_dB, VH_dB, ratio_VV_VH) no mejoró el desempeño del modelo (ΔR² = −0,021; ΔRMSE = +0,04 %). La explicación más plausible no radica en una limitación intrínseca del sensor, sino en un problema metodológico de desajuste de escala espacial: los valores de backscatter fueron extraídos como la media dentro de un buffer de 200 m, produciendo un único valor SAR para los 40 nodos de cada período. Esto convierte las variables SAR en indicadores de período y no en predictoras de la variabilidad espacial intra-parcela que el modelo intenta capturar. Este fenómeno, conocido en la literatura como *spatial support mismatch*, ha sido identificado como uno de los desafíos más persistentes en la integración de datos SAR con mediciones in situ a escala de campo [@rahmati2026soil; @yu2024empirical]. Roy et al. [-@roy2025retrieval] señalan que para obtener estimaciones válidas con Sentinel-1 a escala de parcela es necesario que los nodos de muestreo estén distribuidos sobre píxeles espacialmente distintos, condición difícil de cumplir en parcelas de menos de 20 × 10 m como la de este estudio. No obstante, el ratio VV−VH resultó ser la tercera variable más importante (%IncMSE = 8,47), lo que sugiere que su variación temporal coherente con la reducción de humedad observada in situ aporta información de tendencia hídrica a escala de período, aunque insuficiente para mejorar la predicción espacial nodo a nodo.
+
+Los valores de R² negativos en la validación LOO (promedio = −0,171) indican ausencia de generalización temporal del modelo. Este resultado es esperado dado el diseño del estudio: con solo tres períodos disponibles, el modelo entrenado con dos períodos carece de suficiente diversidad temporal para predecir condiciones no observadas. Lamichhane et al. [-@lamichhane2025soil] y Lakra et al. [-@lakra2024soil] coinciden en señalar que la transferibilidad temporal de los modelos RF para humedad del suelo requiere series temporales extensas; estudios con buen desempeño en validación cruzada temporal típicamente cuentan con varios años de datos y decenas de fechas de muestreo [@tefera2026integrating]. El RMSE en el conjunto de prueba (2,28 %) es razonable en términos absolutos dado el rango de H de la parcela (14,7 puntos porcentuales), pero el R² de 0,39 limita la utilidad operativa del modelo.
+
+Entre las limitaciones adicionales del estudio se destacan tres. En primer lugar, no se comparó el modelo RF con otros algoritmos como SVR, cuyo desempeño en condiciones de datos escasos podría ser diferente. En segundo lugar, no se incorporaron variables auxiliares de percepción remota como el NDVI (Sentinel-2) o índices de humedad, cuya inclusión podría corregir parcialmente el efecto de la cobertura vegetal sobre el backscatter SAR [@rahmati2026soil]. En tercer lugar, el conjunto de datos proviene de un único sitio experimental con tres fechas de medición, lo que restringe la representatividad espacial y temporal de los resultados. Futuros estudios deberían considerar series temporales más largas, extracción de backscatter por píxel individual en lugar de promedios y la comparación sistemática de algoritmos de ML para establecer el método más adecuado para parcelas hortícolas.
+
+## Conclusiones
+
+1. El flujo de trabajo implementado en R y GEE permitió integrar datos de sensores in situ y backscatter Sentinel-1 en un modelo Random Forest para la estimación de humedad del suelo en una parcela hortícola en Bogotá. La conductividad eléctrica del suelo resultó ser el predictor más importante, confirmando su valor como proxy del estado hídrico del suelo a escala de nodo, mientras que las variables N, P y K debieron excluirse por multicolinealidad grave, evidenciando la necesidad de un análisis riguroso de redundancia antes del modelado.
+
+2. La incorporación de variables SAR de Sentinel-1 no mejoró el desempeño del modelo respecto al modelo basado únicamente en variables in situ (R² con SAR = 0,39 vs. sin SAR = 0,41). Este resultado se explica principalmente por el desajuste de escala espacial entre el backscatter extraído como promedio de todo el área y las mediciones puntuales de los nodos, lo que convierte las variables SAR en indicadores de período y no de variabilidad espacial intra-parcela. No obstante, el ratio VV−VH mostró una variación temporal coherente con la reducción de humedad observada, lo que sugiere su potencial como indicador de tendencia hídrica cuando se dispone de series temporales más largas.
+
+3. El modelo careció de capacidad de generalización temporal, con R² negativos en la validación cruzada LOO por período, resultado causado por el reducido número de fechas de muestreo (n = 3) y al tamaño muestral limitado. Para mejorar la robustez del modelo en contextos similares se recomienda ampliar la serie temporal a múltiples campañas de campo, extraer el backscatter SAR por píxel individual asignado a cada nodo, e incorporar variables auxiliares como el NDVI para corregir el efecto de la cobertura vegetal sobre la señal radar.
+
+## Anexos
+
+En el siguiente repositorio se encuentran albergados los datos empleados en el estudio, así como el código y resultados obtenidos:
+
+<https://github.com/valramirezlo-glitch/Programaci-n-en-SIG-Proyecto-final->
+
+## Referencias {.unnumbered}
+
+::: {#refs}
+:::
